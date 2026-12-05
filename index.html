@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#d0e9f2" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Ride a bicycle through a small hand made valley." />
+    <title>Skytale Ride</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f7f7a' stroke-width='2'><circle cx='6' cy='16' r='4'/><circle cx='18' cy='16' r='4'/><path d='M6 16l4-7h6l2 7M10 9l3 7H6'/></svg>" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="The valley, seen from behind your bicycle"></canvas>
+
+    <div id="hud" hidden>
+      <div class="meter">
+        <div class="speed"><b id="speed">0</b><span>km/h</span></div>
+        <div class="stats"><span><b id="dist">0 m</b> ridden</span><span><b id="found">0 of 6</b> places</span></div>
+      </div>
+
+      <div class="tools">
+        <button data-act="auto" id="btn-auto" aria-pressed="false" aria-label="Auto ride (F)">
+          <svg viewBox="0 0 24 24"><path d="M6 21c0-5 12-6 12-11a4 4 0 0 0-4-4H8"/><path d="m11 3-3 3 3 3"/><circle cx="6" cy="21" r="1"/></svg><span>Auto</span>
+        </button>
+        <button data-act="view" aria-label="Change camera (C)">
+          <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>View</span>
+        </button>
+        <button data-act="time" aria-label="Change time of day (T)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Time</span>
+        </button>
+        <button data-act="pause" aria-label="Pause and help (P)">
+          <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span>
+        </button>
+      </div>
+
+      <button class="map" data-act="map" aria-label="Show or hide the map (M)"><canvas id="map"></canvas></button>
+
+      <div id="toast" role="status" aria-live="polite"><strong></strong><span></span></div>
+
+      <button id="bell" class="k-only" data-act="bell" aria-label="Ring the bell (B)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zM10 21h4M12 3v2"/></svg>
+      </button>
+      <button class="zen-pause t-only" data-act="pause" aria-label="Pause and help">
+        <svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>
+      </button>
+    </div>
+
+    <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="card">
+        <h1 id="sheet-title">Skytale Ride</h1>
+        <p id="sheet-lead">A slow loop through the Keeper's valley. Find all six places.</p>
+        <button id="go" class="go k-only" disabled>Building the valley</button>
+        <div class="hands t-only">
+          <p id="hands-label">Building the valley</p>
+          <button data-hand="left" disabled><b>Left handed</b><span>Pedal left, steer right</span></button>
+          <button data-hand="right" disabled><b>Right handed</b><span>Pedal right, steer left</span></button>
+        </div>
+        <dl class="keys">
+          <div><dt>Pedal</dt><dd class="k">W or up arrow</dd><dd class="t">Hold the bottom corner. Let go to coast.</dd></div>
+          <div><dt>Steer</dt><dd class="k">A D or side arrows</dd><dd class="t">Drag left or right on the other side</dd></div>
+          <div class="k-only"><dt>Brake, reverse</dt><dd class="k">S, down or space</dd></div>
+          <div><dt>Bell</dt><dd class="k">B</dd><dd class="t">Double tap anywhere</dd></div>
+          <div class="k-only"><dt>Auto ride</dt><dd class="k">F</dd></div>
+          <div class="k-only"><dt>Camera, time</dt><dd class="k">C and T</dd></div>
+          <div><dt>Look around</dt><dd class="k">Drag the scene</dd><dd class="t">Drag above the pedal corner</dd></div>
+          <div class="k-only"><dt>Back to road</dt><dd class="k">R</dd></div>
+        </dl>
+        <div class="row t-only" id="sheet-ride" hidden>
+          <button data-act="auto" aria-pressed="false">Auto ride</button>
+          <button data-act="view">Camera</button>
+          <button data-act="time">Time</button>
+        </div>
+        <div class="row" id="sheet-more" hidden>
+          <button data-act="reset">Back to the road</button>
+          <button data-act="sound" id="btn-sound" aria-pressed="true">Sound on</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
