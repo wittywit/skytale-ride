@@ -309,26 +309,39 @@ function start() {
   }
 
   // ride together
-  const coStart = $<HTMLButtonElement>('co-start'), coStatus = $('co-status'), coCopy = $<HTMLButtonElement>('co-copy');
+  const coStart = $<HTMLButtonElement>('co-start'), coStatus = $('co-status'), coCopy = $<HTMLButtonElement>('co-copy'), coCode = $('co-code'), coUrl = $<HTMLInputElement>('co-url'), coJoin = $<HTMLFormElement>('co-join'), coInput = $<HTMLInputElement>('co-input');
   function joinRoom(room: string, host: boolean): void {
     if (coop) return;
     coop = buildCoop(room, look, seed, host, {
-      onFriend: (f) => { friendGone = 0; friend.show(f.look); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
+      onFriend: (f) => { if (!host && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
       onBell: () => { ding(); const p = friend.pose; if (p) props.bell(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1, p.z)); },
       onLeave: () => { friendGone = 5; toast('Your friend left', 'Keep riding.', 3); },
     });
     // ride side by side: host takes the left lane, guest the right, so the two bikes never overlap at the start
     if (bike.distance < 1) { const off = (host ? -1 : 1) * 0.75; bike.x += Math.cos(bike.heading) * off; bike.z -= Math.sin(bike.heading) * off; }
-    coStart.hidden = true; coStatus.hidden = false; coCopy.hidden = !host;
+    coStart.hidden = true; coJoin.hidden = true; coStatus.hidden = false; coCopy.hidden = !host; coCode.hidden = !host; coCode.textContent = room;
     coStatus.textContent = host ? `Room ${room}. Waiting for a friend to open the invite link.` : `Joining room ${room}`;
-    coCopy.onclick = () => {
+    coCopy.onclick = async () => {
       const url = `${location.origin}${location.pathname}?room=${room}&seed=${seed}`;
-      void navigator.clipboard?.writeText(url);
-      coCopy.lastChild!.textContent = ' Link copied';
+      let ok = false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(url); ok = true; } } catch { /* fall through */ }
+      if (!ok) {
+        // plain http (phone on the local network) has no clipboard API: try the old path, then show the link to select
+        const ta = document.createElement('textarea');
+        ta.value = url; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        ta.remove();
+      }
+      if (!ok && navigator.share) { try { await navigator.share({ title: 'Skytale Ride', url }); ok = true; } catch { /* cancelled */ } }
+      if (!ok) { coUrl.hidden = false; coUrl.value = url; coUrl.focus(); coUrl.select(); }
+      coCopy.lastChild!.textContent = ok ? ' Link copied' : ' Share the code or link above';
     };
     stats.room = room;
   }
   coStart.addEventListener('click', () => joinRoom(roomCode(), true));
+  coInput.addEventListener('input', () => { coInput.value = coInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
+  coJoin.addEventListener('submit', (e) => { e.preventDefault(); if (coInput.value.length === 4) joinRoom(coInput.value, false); else { coInput.focus(); toast('Room code', 'Type the 4 letters your friend sees.', 3); } });
   const roomQ = (qs.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   for (const b of handButtons) b.addEventListener('click', () => begin(b.dataset.hand as Hand));
 

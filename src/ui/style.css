@@ -215,3 +215,10 @@ body.touch #pip span { font-size: 12px; padding: 1px 8px; left: 5px; bottom: 4px
 .ghost.pedal.on .ring { background: rgba(255,250,240,0.3); transform: scale(0.92); transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 .ghost.pedal svg { left: -18px; top: -18px; width: 36px; height: 36px; }
 body:not(.touch) .ghost { display: none; }
+
+#co-code { margin: 0; font: 800 44px/1 'Poppins', sans-serif; letter-spacing: 0.18em; color: #1f5f5b; user-select: all; -webkit-user-select: all; }
+#co-url { flex: 1 1 100%; min-height: 48px; padding: 8px 12px; font: 16px "Helvetica Neue", Helvetica, Arial, sans-serif; border: 2px solid #2f7f7a; border-radius: 12px; background: #fff; color: #243b39; }
+.together .join { display: inline-flex; gap: 8px; }
+#co-input { width: 7.2em; min-height: 48px; padding: 6px 12px; text-align: center; text-transform: uppercase; letter-spacing: 0.25em; font: 800 22px 'Poppins', sans-serif; border: 2px solid #2f7f7a; border-radius: 14px; background: #fff; color: #1f5f5b; }
+#co-input::placeholder { color: #9bb5b2; letter-spacing: 0.2em; }
+#co-go { background: #2f7f7a !important; color: #fff !important; }

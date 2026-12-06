@@ -66,6 +66,12 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
               Copy invite link
             </button>
+            <p id="co-code" hidden></p>
+            <input id="co-url" type="text" readonly hidden aria-label="Invite link">
+            <form id="co-join" class="join" autocomplete="off">
+              <input id="co-input" type="text" inputmode="text" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="CODE" aria-label="Room code">
+              <button id="co-go" type="submit">Join</button>
+            </form>
           </div>
         </section>
         <button id="go" class="go k-only" disabled>Building the valley</button>
