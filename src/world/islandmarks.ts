@@ -292,6 +292,91 @@ const MAIN: Record<string, Maker[]> = {
   dry: [ruin, tents, windmill, well],
   lush: [gazebo, cabin, ruin, well],
 };
+
+/* ---- roadside props: small furniture along the road, no colliders, between the road and the convoy lanes ---- */
+type Prop = (put: Put, R: () => number) => void;
+const milestone: Prop = (put) => {
+  put(box(0.34, 0.55, 0.2), '#e6e1d2', { p: [0, 0.28, 0] });
+  put(cyl(0.17, 0.17, 0.2, 6), '#e6e1d2', { p: [0, 0.58, 0], r: [Math.PI / 2, 0, 0] });
+  put(box(0.3, 0.14, 0.22), '#c8553a', { p: [0, 0.2, 0] });
+};
+const signpost: Prop = (put, R) => {
+  put(box(0.08, 1.1, 0.08), '#6b4a2e', { p: [0, 0.55, 0] });
+  put(box(0.55, 0.2, 0.05), '#d9c08a', { p: [0.2, 1.0, 0], r: [0, 0, (R() - 0.5) * 0.2] });
+  put(box(0.5, 0.18, 0.05), '#c8b27a', { p: [-0.18, 0.74, 0], r: [0, 0, (R() - 0.5) * 0.2] });
+};
+const shrine: Prop = (put) => {
+  put(box(0.5, 0.3, 0.5), '#9a948a', { p: [0, 0.15, 0] });
+  put(box(0.34, 0.4, 0.34), '#e8d9b8', { p: [0, 0.5, 0] });
+  put(cone(0.3, 0.3, 4), '#b5472f', { p: [0, 0.85, 0], r: [0, Math.PI / 4, 0] });
+  put(sph(0.07, 5, 4), '#ffd466', { p: [0, 0.5, 0.18] });
+};
+const stoneCairn: Prop = (put, R) => {
+  for (let i = 0; i < 4; i++) put(sph(0.3 - i * 0.05, 6, 4), i % 2 ? '#8b8a84' : '#a09e96', { p: [(R() - 0.5) * 0.08, 0.16 + i * 0.2, 0], s: [1, 0.7, 1] });
+};
+const fenceBit: Prop = (put) => {
+  for (const x of [-0.6, 0, 0.6]) put(box(0.08, 0.7, 0.08), '#7a5a3a', { p: [x, 0.35, 0] });
+  put(box(1.4, 0.07, 0.05), '#8d6a45', { p: [0, 0.55, 0] });
+  put(box(1.4, 0.07, 0.05), '#8d6a45', { p: [0, 0.3, 0] });
+};
+const streetLamp = (col: string, glow: string): Prop => (put) => {
+  put(cyl(0.06, 0.09, 2.2, 6), col, { p: [0, 1.1, 0] });
+  put(box(0.5, 0.06, 0.06), col, { p: [0.2, 2.2, 0] });
+  put(sph(0.17, 6, 4), glow, { p: [0.42, 2.12, 0] });
+};
+const shopSign: Prop = (put, R) => {
+  put(box(0.08, 1.0, 0.08), '#3a3d42', { p: [-0.35, 0.5, 0] });
+  put(box(0.08, 1.0, 0.08), '#3a3d42', { p: [0.35, 0.5, 0] });
+  put(box(0.9, 0.42, 0.06), pick(R, ['#d9a23a', '#c8553a', '#3f7fb0', '#e8e4d8']), { p: [0, 0.95, 0] });
+};
+const bollard: Prop = (put, R) => {
+  put(cyl(0.1, 0.12, 0.5, 6), '#f0efe8', { p: [0, 0.25, 0] });
+  put(cyl(0.105, 0.105, 0.1, 6), pick(R, ['#c8553a', '#3a3d42']), { p: [0, 0.35, 0] });
+};
+const ghostPost: Prop = (put) => {
+  put(box(0.07, 1.4, 0.07), '#c9ccd2', { p: [0, 0.7, 0] });
+  put(sph(0.14, 5, 4), '#f4f6fa', { p: [0, 1.45, 0] });
+};
+const PROPS: Record<string, { kinds: Prop[]; gap: number }> = {
+  kolkata: { kinds: [streetLamp('#2f4a3a', '#ffd98a'), shopSign, bollard, shopSign], gap: 9 },
+  bombay: { kinds: [streetLamp('#e8e4d8', '#fff2c0'), bollard, milestone, bollard], gap: 8 },
+  delhi: { kinds: [streetLamp('#6b3a2a', '#ffe9a0'), milestone, signpost, bollard], gap: 10 },
+  limbo: { kinds: [ghostPost, ghostPost, stoneCairn], gap: 16 },
+  meadow: { kinds: [milestone, fenceBit, signpost, shrine], gap: 14 },
+  autumn: { kinds: [fenceBit, signpost, milestone, fenceBit], gap: 13 },
+  pine: { kinds: [signpost, stoneCairn, milestone, shrine], gap: 15 },
+  dry: { kinds: [stoneCairn, signpost, stoneCairn, milestone], gap: 14 },
+  lush: { kinds: [shrine, signpost, milestone, stoneCairn], gap: 15 },
+};
+
+function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; rr: number }[]): void {
+  const { island, R: rad, biome, local } = plan;
+  const def = PROPS[biome.name] ?? (biome.mood ? PROPS.limbo : PROPS.meadow);
+  const r = rng(plan.seed * 31 + plan.index * 977 + 9);
+  let i = 6 + Math.floor(r() * def.gap);
+  let n = 0;
+  while (i < local.length - 6) {
+    const p = local[i], q = local[i + 2];
+    i += def.gap + Math.floor(r() * 6);
+    if (Math.hypot(p.x, p.z) / rad > 0.7) continue;
+    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1;
+    const side = n++ % 2 ? 1 : -1;
+    const off = 2.0 + r() * 0.5;
+    const x = p.x + (-dz / len) * off * side, z = p.z + (dx / len) * off * side;
+    const y = island.heightAt(x, z);
+    if (y < SEA + 1.2) continue;
+    if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rr + 1.5)) continue;
+    const yaw = Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) + (r() - 0.5) * 0.3;
+    const put: Put = (geo, color, t2) => {
+      if (t2) xf(geo, t2);
+      xf(geo, { r: [0, yaw, 0] });
+      xf(geo, { p: [x, y - 0.05, z] });
+      b.add(geo, color, 0, 0.04);
+    };
+    def.kinds[Math.floor(r() * def.kinds.length)](put, r);
+  }
+}
+
 const EXTRAS = [standingStones, flowerRing, flagPoles, lanterns];
 
 /** One merged mesh of all landmarks for an island (null if none fit). Colliders are tagged with `owner`. */
@@ -345,7 +430,8 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   for (let i = 0; i < want; i++) if (tryPlace(makers[(first + i) % makers.length], false)) made++;
   if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
   if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
-  if (!made || b.empty) return null;
+  roadProps(plan, b, spots);
+  if (b.empty) return null;
   const mesh = new THREE.Mesh(b.build(), mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
