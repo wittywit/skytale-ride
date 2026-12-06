@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Builder, rng, clamp, damp } from '../world/util';
 import { toon } from '../world/toon';
 import type { Rider } from './rider';
+import type { Look } from '../net/look';
 
 /** Scan is 1.0 long along X. Which end is the front is set by FRONT_SIGN (+1: +x is the front). */
 const SCALE = 1.3;
@@ -28,7 +29,9 @@ function loadBike(): Promise<THREE.Group> {
   return glbPromise;
 }
 
-export function buildKtmRider(mat: THREE.Material): Rider {
+export function buildKtmRider(mat: THREE.Material, look?: Look): Rider {
+  const JACKET = look?.coat ?? ORANGE, HELMET = look?.cap ?? ORANGE;
+  const tint = new THREE.Color(look?.frame ?? ORANGE);
   const mesh = (b: Builder) => {
     const m = new THREE.Mesh(b.build(), mat);
     m.castShadow = true;
@@ -45,7 +48,7 @@ export function buildKtmRider(mat: THREE.Material): Rider {
   lean.add(holder);
   const ph = new Builder(rng(901));
   for (const z of [-0.42, 0.42]) ph.add(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 14), BLACK, 0, 0.03, { p: [0, 0.2, z], r: [0, 0, Math.PI / 2] });
-  ph.add(new THREE.BoxGeometry(0.16, 0.2, 0.7), ORANGE, 0, 0.03, { p: [0, 0.36, 0] });
+  ph.add(new THREE.BoxGeometry(0.16, 0.2, 0.7), look?.frame ?? ORANGE, 0, 0.03, { p: [0, 0.36, 0] });
   const placeholder = mesh(ph);
   holder.add(placeholder);
 
@@ -66,6 +69,18 @@ export function buildKtmRider(mat: THREE.Material): Rider {
       me.material = m;
       me.castShadow = true;
     });
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev.call(m, sh, r);
+      sh.uniforms.uTint = { value: tint };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;').replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+{ float mx = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+  float sat = smoothstep(0.22, 0.45, mx - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTint * (0.4 + mx * 0.9), sat); }`);
+    };
+    m.customProgramCacheKey = () => 'ktm-tint';
     bike.rotation.y = -Math.PI / 2 * FRONT_SIGN;
     bike.scale.setScalar(SCALE);
     bike.position.y = GROUND;
@@ -84,8 +99,8 @@ export function buildKtmRider(mat: THREE.Material): Rider {
   torso.scale.setScalar(0.82);
   lean.add(torso);
   const tb = new Builder(rng(902));
-  tb.add(new THREE.CylinderGeometry(0.13, 0.145, 0.34, 10), ORANGE, 0, 0.04, { p: [0, 0.17, 0] });
-  tb.add(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ORANGE, 0, 0.04, { p: [0, 0.34, 0], s: [1.15, 0.7, 0.9] });
+  tb.add(new THREE.CylinderGeometry(0.13, 0.145, 0.34, 10), JACKET, 0, 0.04, { p: [0, 0.17, 0] });
+  tb.add(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), JACKET, 0, 0.04, { p: [0, 0.34, 0], s: [1.15, 0.7, 0.9] });
   tb.add(new THREE.BoxGeometry(0.24, 0.1, 0.2), BLACK, 0, 0.03, { p: [0, 0.08, 0] });
   tb.add(new THREE.BoxGeometry(0.2, 0.05, 0.215), WHITE, 0, 0.03, { p: [0, 0.26, 0] });
   tb.add(new THREE.BoxGeometry(0.19, 0.2, 0.09), BLACK, 0, 0.04, { p: [0, 0.22, -0.15] }); // back pack
@@ -97,16 +112,16 @@ export function buildKtmRider(mat: THREE.Material): Rider {
   torso.add(head);
   const hb = new Builder(rng(903));
   hb.add(new THREE.SphereGeometry(0.125, 14, 10), WHITE, 0, 0.02, { s: [1, 1.02, 1.12] });
-  hb.add(new THREE.SphereGeometry(0.127, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32), ORANGE, 0, 0.02, { s: [1, 1.02, 1.12] });
+  hb.add(new THREE.SphereGeometry(0.127, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32), HELMET, 0, 0.02, { s: [1, 1.02, 1.12] });
   hb.add(new THREE.BoxGeometry(0.02, 0.02, 0.26), BLACK, 0, 0.02, { p: [0, 0.125, 0] });
   hb.add(new THREE.BoxGeometry(0.19, 0.07, 0.07), VISOR, 0, 0.02, { p: [0, 0.015, 0.12], r: [0.1, 0, 0] });
   hb.add(new THREE.BoxGeometry(0.15, 0.04, 0.1), BLACK, 0, 0.02, { p: [0, -0.07, 0.1] }); // chin guard
-  hb.add(new THREE.BoxGeometry(0.2, 0.012, 0.12), ORANGE, 0, 0.02, { p: [0, 0.075, 0.125], r: [-0.2, 0, 0] }); // peak
+  hb.add(new THREE.BoxGeometry(0.2, 0.012, 0.12), HELMET, 0, 0.02, { p: [0, 0.075, 0.125], r: [-0.2, 0, 0] }); // peak
   head.add(mesh(hb));
 
   const armGeo = (() => {
     const b = new Builder(rng(904));
-    b.add(new THREE.CylinderGeometry(0.04, 0.034, 1, 7), ORANGE, 0, 0.03, { p: [0, -0.5, 0] });
+    b.add(new THREE.CylinderGeometry(0.04, 0.034, 1, 7), JACKET, 0, 0.03, { p: [0, -0.5, 0] });
     return b.build();
   })();
   const gloveGeo = (() => {

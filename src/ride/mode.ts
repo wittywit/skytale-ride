@@ -11,5 +11,5 @@ export const cleanRoom = (s: string): string => s.toUpperCase().replace(/[^A-Z0-
 export const KTM = cleanRoom(new URLSearchParams(location.search).get('room') ?? '') === KTM_ROOM;
 
 export function makeRider(mat: THREE.Material, look?: Look): Rider {
-  return KTM ? buildKtmRider(mat) : buildRider(mat, look);
+  return KTM ? buildKtmRider(mat, look) : buildRider(mat, look);
 }
