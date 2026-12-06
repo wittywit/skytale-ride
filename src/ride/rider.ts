@@ -30,6 +30,7 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export interface Rider {
   root: THREE.Group;
+  dispose?(): void;
   /** dist = distance rolled this frame; pedalling = whether the legs drive the cranks. */
   update(t: number, dt: number, s: { speed: number; steer: number; slope: number; pedalling: boolean; reduced: boolean; night: number; mishap?: { kind: number; t: number } }): void;
 }

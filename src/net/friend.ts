@@ -1,6 +1,6 @@
 /** The other rider in the scene: bike and rider mesh, a name tag, and the small picture-in-picture view. */
 import * as THREE from 'three';
-import { buildRider } from '../ride/rider';
+import { makeRider } from '../ride/mode';
 import type { Rider } from '../ride/rider';
 import { heightAt } from '../world/ground';
 import type { Look } from './look';
@@ -30,7 +30,7 @@ export function buildFriend(scene: THREE.Scene, mat: THREE.Material, renderer: T
 
   function clear(): void {
     if (rider) {
-      scene.remove(rider.root);
+      scene.remove(rider.root); rider.dispose?.();
       rider.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); });
       rider = null;
     }
@@ -41,7 +41,7 @@ export function buildFriend(scene: THREE.Scene, mat: THREE.Material, renderer: T
     get pose() { return pose; },
     show(look: Look): void {
       clear();
-      rider = buildRider(mat, look);
+      rider = makeRider(mat, look);
       scene.add(rider.root);
       tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTexture(look.name), transparent: true, fog: false, depthWrite: false }));
       tag.scale.set(0.55, 0.144, 1);

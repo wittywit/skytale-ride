@@ -620,10 +620,319 @@ const autoRickshaw: Maker = (put) => {
 };
 const boulevardLamps: Maker = (put) => { lampRow(put, 5, 2.2); return 5.2; };
 
+/** place geometry on face k of a square plan: distance `dist` out from (cx,cz), `lat` sideways, facing outward (angle a) */
+const onFace = (put: Put, g: THREE.BufferGeometry, col: string, cx: number, cz: number, a: number, dist: number, lat: number, y: number) =>
+  put(g, col, { p: [cx + Math.sin(a) * dist + Math.cos(a) * lat, y, cz + Math.cos(a) * dist - Math.sin(a) * lat], r: [0, a, 0] });
+
+/** Hawa Mahal: five storeys of pink sandstone oriel windows, scalloped parapets, domed pavilions, courtyard gate wall. */
+const hawaMahal: Maker = (put) => {
+  const pink = '#e6937c', pinkD = '#c9705c', cream = '#f6e3c8', dark = '#4a3a36', court = '#e2c9a2';
+  put(box(10.6, 1.4, 9.0), court, { p: [0, -0.7, 0.8] });
+  // courtyard gate wall with a round arch and a few merlons
+  put(rArchWall(9.8, 1.5, 0.34, 1.8, 1.3), pink, { p: [0, 0, 4.3] });
+  put(box(10.0, 0.1, 0.46), cream, { p: [0, 1.55, 4.3] });
+  for (let k = 0; k < 11; k++) put(box(0.3, 0.3, 0.2), pinkD, { p: [-4.5 + k * 0.9, 1.75, 4.3] });
+  put(box(1.8, 0.04, 2.4), '#bda37e', { p: [0, 0.03, 2.9] });
+  // ground storey with arched doors
+  put(rArchWall(8.6, 1.8, 2.3, 1.5, 1.5), pink, { p: [0, 0, 0] });
+  put(box(8.8, 0.12, 2.5), cream, { p: [0, 1.86, 0] });
+  const W = [8.4, 7.6, 6.2, 4.8, 3.4], D = [2.2, 2.0, 1.7, 1.4, 1.1], SH = 1.3;
+  W.forEach((w, i) => {
+    const d = D[i], yb = 1.92 + i * (SH + 0.06), zf = d / 2;
+    put(box(w, SH, d), pink, { p: [0, yb + SH / 2, 0] });
+    put(box(w + 0.24, 0.1, d + 0.24), cream, { p: [0, yb + SH + 0.05, 0] });
+    put(box(w + 0.1, 0.08, d + 0.1), pinkD, { p: [0, yb + 0.04, 0] });
+    const n = Math.max(2, Math.round(w / 1.15)), sp = w / n;
+    for (let k = 0; k < n; k++) {
+      const x = -w / 2 + sp * (k + 0.5);
+      // jharokha: projecting oriel, cream frame, dark lattice opening, hip roof
+      put(box(0.8, 0.98, 0.3), cream, { p: [x, yb + 0.66, zf + 0.12] });
+      put(box(0.54, 0.66, 0.06), dark, { p: [x, yb + 0.68, zf + 0.28] });
+      put(box(0.04, 0.66, 0.07), cream, { p: [x, yb + 0.68, zf + 0.29] });
+      put(box(0.54, 0.04, 0.07), cream, { p: [x, yb + 0.68, zf + 0.29] });
+      put(cone(0.58, 0.3, 4), pinkD, { p: [x, yb + 1.3, zf + 0.12], r: [0, Math.PI / 4, 0] });
+      put(sph(0.05, 4, 3), cream, { p: [x, yb + 1.48, zf + 0.12] });
+      // small blind window on the back
+      put(box(0.5, 0.7, 0.05), cream, { p: [x, yb + 0.65, -zf - 0.03] });
+      put(box(0.34, 0.5, 0.06), dark, { p: [x, yb + 0.65, -zf - 0.04] });
+    }
+    // scalloped parapet front and back
+    const ys = yb + SH + 0.1, ns = Math.round(w / 0.36);
+    for (let m = 0; m < ns; m++) {
+      const x = -w / 2 + (w * (m + 0.5)) / ns;
+      for (const z of [zf + 0.1, -zf - 0.1]) put(sph(0.17, 6, 4), cream, { p: [x, ys + 0.04, z], s: [1, 1.15, 0.45] });
+    }
+  });
+  // domed pavilions on the top storey
+  const yt = 1.92 + 4 * (SH + 0.06) + SH + 0.1;
+  for (const [x, hh] of [[-1.1, 0.4], [0, 0.7], [1.1, 0.4]] as const) {
+    for (const [px, pz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) put(cyl(0.035, 0.04, 0.5 + hh, 6), cream, { p: [x + px, yt + (0.5 + hh) / 2, pz] });
+    put(cyl(0.34, 0.34, 0.08, 10), cream, { p: [x, yt + 0.54 + hh, 0] });
+    put(roundDome(0.32, 0.4, 12), pinkD, { p: [x, yt + 0.58 + hh, 0] });
+    put(cone(0.04, 0.22, 5), cream, { p: [x, yt + 1.08 + hh, 0] });
+  }
+  return 6.2;
+};
+
+/** Jantar Mantar: Samrat Yantra sundial. Stair gnomon with two graduated quadrant arcs on a paved court. */
+const jantarMantar: Maker = (put) => {
+  const stone = '#e4c9a4', stoneD = '#caa87e', pink = '#d98c76', dark = '#4a3a36';
+  const L = 2.2, H = 2.8, T = 0.5;
+  put(box(7.0, 1.2, 5.6), '#e2cfae', { p: [0, -0.6, 0] });
+  put(box(5.6, 0.14, 4.4), stoneD, { p: [0, 0.07, 0] });
+  // gnomon: right triangle, rises towards +x, with a chhatri at the apex
+  const g = new THREE.Shape();
+  g.moveTo(-L, 0); g.lineTo(L, 0); g.lineTo(L, H); g.lineTo(-L, 0);
+  const geo = extrudeZ(g, T).rotateY(0);
+  put(geo, stone, { p: [0, 0.14, 0] });
+  for (let k = 1; k < 9; k++) put(box(0.3, 0.05, T + 0.08), stoneD, { p: [-L + (k / 9) * 2 * L * 0.96, 0.14 + (k / 9) * H * 0.98 + 0.02, 0] });
+  put(box(0.7, 0.1, 0.7), stoneD, { p: [L - 0.3, 0.14 + H + 0.05, 0] });
+  for (const [px, pz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) put(cyl(0.04, 0.04, 0.55, 6), stone, { p: [L - 0.3 + px, 0.14 + H + 0.38, pz] });
+  put(roundDome(0.38, 0.4, 12), pink, { p: [L - 0.3, 0.14 + H + 0.66, 0] });
+  put(cone(0.04, 0.2, 5), stone, { p: [L - 0.3, 0.14 + H + 1.05, 0] });
+  // quadrant arcs either side, centred on the apex, from the vertical down to the slope
+  const ang0 = Math.PI + Math.atan(H / (2 * L)) + 0.12, ang1 = Math.PI * 1.5;
+  const Ro = 2.5, Ri = 2.1;
+  const q = new THREE.Shape();
+  q.absarc(0, 0, Ro, ang0, ang1, false);
+  q.absarc(0, 0, Ri, ang1, ang0, true);
+  for (const s of [-1, 1]) {
+    put(extrudeZ(q, 0.16), pink, { p: [L, 0.14 + H, s * (T / 2 + 0.3)] });
+    for (let k = 0; k <= 10; k++) {
+      const a = ang0 + ((ang1 - ang0) * k) / 10;
+      put(box(0.05, 0.04, 0.2), dark, { p: [L + Math.cos(a) * (Ro + 0.01), 0.14 + H + Math.sin(a) * (Ro + 0.01), s * (T / 2 + 0.3)], r: [0, 0, a] });
+    }
+  }
+  // two small hemispherical bowl dials
+  for (const z of [-1.9, 1.9]) {
+    put(cyl(0.7, 0.75, 0.22, 14), stoneD, { p: [-1.8, 0.25, z] });
+    put(cyl(0.55, 0.55, 0.05, 14), dark, { p: [-1.8, 0.37, z] });
+  }
+  return 4.2;
+};
+
+/** cycle rickshaw: passenger cab with a hood behind a pedalling cycle */
+const cycleRickshaw: Maker = (put) => {
+  for (const [x, z, yw] of [[0, 0, 0.25], [3, 1.5, -0.4]] as const) {
+    const t = (p: P3): { p: P3; r: P3 } => ({ p: [x + Math.cos(yw) * p[0] + Math.sin(yw) * p[2], p[1], z - Math.sin(yw) * p[0] + Math.cos(yw) * p[2]], r: [0, yw, 0] });
+    const col = x === 0 ? '#2f8a6a' : '#d4708f';
+    put(box(1.1, 0.12, 1.0), col, t([-0.5, 0.55, 0]));
+    put(box(0.12, 0.5, 1.0), col, t([-1.0, 0.85, 0]));
+    put(box(0.9, 0.18, 0.85), '#e6e0d2', t([-0.5, 0.72, 0]));
+    put(box(1.3, 0.07, 1.1), '#d9a23a', { ...t([-0.55, 1.65, 0]), r: [0, yw, 0.15] });
+    put(box(0.06, 0.9, 0.06), '#3a3d42', t([-0.1, 1.15, 0.45]));
+    put(box(0.06, 0.9, 0.06), '#3a3d42', t([-0.1, 1.15, -0.45]));
+    for (const wz of [-0.6, 0.6]) put(cyl(0.38, 0.38, 0.06, 10), '#26262a', { ...t([-0.5, 0.38, wz]), r: [Math.PI / 2, yw, 0] });
+    put(box(1.2, 0.07, 0.07), '#3a3d42', t([0.55, 0.65, 0]));
+    put(cyl(0.38, 0.38, 0.06, 10), '#26262a', { ...t([1.15, 0.38, 0]), r: [Math.PI / 2, yw, 0] });
+    put(box(0.3, 0.07, 0.3), '#3a3d42', t([0.6, 1.0, 0]));
+  }
+  return 3.6;
+};
+
+/** Taj Mahal: marble mausoleum on a plinth, big onion dome, corner chhatris, four minarets, reflecting channel. */
+const taj: Maker = (put) => {
+  const marble = '#f6f2e8', marbleD = '#e3dccb', sand = '#c9674a', dark = '#3d3a3c', water = '#8fc9d6', green = '#5f9a52', grass = '#9bc46c';
+  const cx = 0, cz = -1;
+  put(box(9.6, 1.4, 12.4), grass, { p: [0, -0.7, 0.8] });
+  put(box(1.6, 0.04, 3.6), sand, { p: [0, 0.03, 5.0] });
+  // plinth with a step
+  put(box(8.6, 1.0, 8.6), marbleD, { p: [cx, 0.4, cz] });
+  put(box(8.2, 0.1, 8.2), marble, { p: [cx, 0.95, cz] });
+  const y0 = 1.0, BH = 3.0;
+  // octagonal main body with four pishtaq portals and chamfer niches
+  put(cyl(1.95, 1.95, BH, 8), marble, { p: [cx, y0 + BH / 2, cz], r: [0, Math.PI / 8, 0] });
+  put(cyl(2.02, 2.02, 0.14, 8), marbleD, { p: [cx, y0 + BH + 0.07, cz], r: [0, Math.PI / 8, 0] });
+  put(cyl(2.0, 2.0, 0.12, 8), marbleD, { p: [cx, y0 + 0.06, cz], r: [0, Math.PI / 8, 0] });
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    onFace(put, rArchWall(2.2, 3.1, 0.3, 1.1, 2.3), marble, cx, cz, a, 1.87, 0, y0);
+    onFace(put, rArchSolid(1.1, 2.3, 0.1), dark, cx, cz, a, 1.8, 0, y0);
+    for (const lat of [-0.82, 0.82]) {
+      onFace(put, rArchSolid(0.36, 0.9, 0.06), dark, cx, cz, a, 2.0, lat, y0 + 0.3);
+      onFace(put, rArchSolid(0.36, 0.9, 0.06), dark, cx, cz, a, 2.0, lat, y0 + 1.5);
+    }
+    onFace(put, box(2.4, 0.16, 0.36), marbleD, cx, cz, a, 1.87, 0, y0 + BH - 0.05);
+    const b = a + Math.PI / 4;
+    onFace(put, rArchSolid(0.7, 1.5, 0.06), dark, cx, cz, b, 1.82, 0, y0 + 0.5);
+    onFace(put, rArchSolid(0.6, 0.9, 0.06), dark, cx, cz, b, 1.82, 0, y0 + 2.0);
+    // small chhatri over each chamfer corner
+    const px = cx + Math.sin(b) * 1.55, pz = cz + Math.cos(b) * 1.55, yc = y0 + BH + 0.14;
+    for (const [qx, qz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) put(cyl(0.025, 0.03, 0.5, 6), marble, { p: [px + qx, yc + 0.25, pz + qz] });
+    put(cyl(0.24, 0.24, 0.06, 10), marble, { p: [px, yc + 0.53, pz] });
+    put(roundDome(0.22, 0.28, 10), marble, { p: [px, yc + 0.56, pz] });
+    put(cone(0.025, 0.16, 5), '#d9b64a', { p: [px, yc + 0.84, pz] });
+  }
+  // drum, onion dome, gilded finial
+  const yd = y0 + BH + 0.14;
+  put(cyl(1.12, 1.18, 0.8, 16), marble, { p: [cx, yd + 0.4, cz] });
+  put(cyl(1.2, 1.2, 0.08, 16), marbleD, { p: [cx, yd + 0.84, cz] });
+  put(onionDome(1.3, 2.5, 24), marble, { p: [cx, yd + 0.86, cz] });
+  put(cyl(0.04, 0.05, 0.6, 6), '#d9b64a', { p: [cx, yd + 3.65, cz] });
+  put(sph(0.08, 6, 4), '#d9b64a', { p: [cx, yd + 3.8, cz] });
+  put(new THREE.TorusGeometry(0.1, 0.02, 4, 8, Math.PI * 1.5), '#d9b64a', { p: [cx, yd + 4.0, cz], r: [0, 0, Math.PI * 0.75] });
+  // four minarets at the plinth corners: three tiers, balconies, domed chhatri
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const mx = cx + sx * 3.7, mz = cz + sz * 3.7, yb = 1.05;
+    put(cyl(0.6, 0.66, 0.5, 8), marbleD, { p: [mx, yb + 0.25, mz] });
+    let y = yb + 0.5;
+    [[0.38, 0.34, 1.5], [0.34, 0.3, 1.4], [0.3, 0.27, 1.3]].forEach(([rb, rt, h], i) => {
+      put(cyl(rt, rb, h, 8), marble, { p: [mx, y + h / 2, mz], r: [0, Math.PI / 8, 0] });
+      put(cyl(rt + 0.03, rt + 0.03, 0.08, 8), marbleD, { p: [mx, y + h * 0.5, mz] });
+      y += h;
+      if (i < 2) {
+        put(cyl(0.5, 0.42, 0.12, 12), marbleD, { p: [mx, y + 0.06, mz] });
+        put(ring(0.44, 0.5, 0.2, 12), marble, { p: [mx, y + 0.12, mz] });
+      }
+    });
+    put(cyl(0.46, 0.4, 0.12, 12), marbleD, { p: [mx, y + 0.06, mz] });
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      put(cyl(0.03, 0.035, 0.6, 6), marble, { p: [mx + Math.sin(a) * 0.3, y + 0.42, mz + Math.cos(a) * 0.3] });
+    }
+    put(cyl(0.38, 0.38, 0.06, 10), marble, { p: [mx, y + 0.75, mz] });
+    put(roundDome(0.36, 0.42, 12), marble, { p: [mx, y + 0.78, mz] });
+    put(cone(0.035, 0.22, 5), '#d9b64a', { p: [mx, y + 1.3, mz] });
+  }
+  // reflecting channel with a central tank, cypress rows
+  put(box(1.5, 0.05, 3.6), marbleD, { p: [0, 0.02, 5.0] });
+  put(box(0.96, 0.05, 3.5), water, { p: [0, 0.06, 5.0] });
+  put(cyl(0.85, 0.9, 0.12, 16), marbleD, { p: [0, 0.05, 4.9] });
+  put(cyl(0.7, 0.7, 0.08, 16), water, { p: [0, 0.12, 4.9] });
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const z = 3.6 + k * 0.95;
+    put(cyl(0.04, 0.05, 0.25, 5), '#6b4a2e', { p: [sx * 1.45, 0.12, z] });
+    put(cone(0.2, 1.0, 6), green, { p: [sx * 1.45, 0.72, z] });
+  }
+  return 6.8;
+};
+
+/** tonga: horse-drawn cart with a bench seat and a canopy */
+const tonga: Maker = (put) => {
+  const wood = '#8a5a3a', cloth = '#d9a23a';
+  put(box(1.7, 0.12, 1.1), wood, { p: [0, 0.8, 0] });
+  put(box(0.1, 0.7, 1.1), wood, { p: [-0.8, 1.15, 0] });
+  put(box(0.7, 0.14, 0.9), '#c8553a', { p: [-0.3, 0.95, 0] });
+  for (const [px, pz] of [[-0.8, -0.5], [-0.8, 0.5], [0.5, -0.5], [0.5, 0.5]]) put(box(0.05, 1.0, 0.05), wood, { p: [px, 1.5, pz] });
+  put(box(1.7, 0.07, 1.2), cloth, { p: [-0.15, 2.02, 0], r: [0, 0, 0.05] });
+  for (const wz of [-0.62, 0.62]) {
+    put(cyl(0.5, 0.5, 0.08, 12), '#2a2a2e', { p: [0, 0.5, wz], r: [Math.PI / 2, 0, 0] });
+    put(cyl(0.08, 0.08, 0.12, 6), wood, { p: [0, 0.5, wz], r: [Math.PI / 2, 0, 0] });
+  }
+  // shafts and horse
+  beam(put, [0.8, 0.85, -0.35], [2.3, 1.05, -0.3], 0.05, wood);
+  beam(put, [0.8, 0.85, 0.35], [2.3, 1.05, 0.3], 0.05, wood);
+  const hc = '#8b5a38';
+  put(box(1.2, 0.55, 0.42), hc, { p: [2.7, 1.3, 0] });
+  put(box(0.3, 0.7, 0.26), hc, { p: [3.4, 1.65, 0], r: [0, 0, -0.5] });
+  put(box(0.46, 0.22, 0.2), hc, { p: [3.7, 1.95, 0], r: [0, 0, -0.2] });
+  put(box(0.1, 0.12, 0.08), '#2a2018', { p: [3.7, 1.65, 0] });
+  put(box(0.5, 0.1, 0.1), '#2a2018', { p: [2.0, 1.4, 0], r: [0, 0, 0.5] });
+  for (const [lx, lz] of [[2.25, -0.14], [2.25, 0.14], [3.15, -0.14], [3.15, 0.14]]) put(box(0.1, 0.8, 0.1), hc, { p: [lx, 0.45, lz] });
+  return 3.8;
+};
+
+/** Charminar: four-arch gateway with an upper arcade, roof parapet and four tall corner minarets. */
+const charminar: Maker = (put) => {
+  const stone = '#ebdfc6', stoneD = '#cdbd9c', dark = '#3a3430', gold = '#d9b64a';
+  put(box(8.2, 1.4, 8.2), '#d4c6a2', { p: [0, -0.7, 0] });
+  put(box(6.4, 0.5, 6.4), stoneD, { p: [0, 0.25, 0] });
+  const y0 = 0.5, H1 = 3.6;
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    onFace(put, rArchWall(4.4, H1, 0.9, 2.2, 2.9), stone, 0, 0, a, 1.75, 0, y0);
+    onFace(put, rArchSolid(1.3, 1.8, 0.06), dark, 0, 0, a, 2.22, 0, y0 + H1 - 0.7);
+  }
+  put(box(4.6, 0.2, 4.6), stoneD, { p: [0, y0 + H1 + 0.1, 0] });
+  put(box(4.9, 0.14, 4.9), stone, { p: [0, y0 + H1 + 0.27, 0] });
+  // upper arcade
+  const y1 = y0 + H1 + 0.34, H2 = 1.1;
+  put(box(4.0, H2, 4.0), stone, { p: [0, y1 + H2 / 2, 0] });
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    for (let m = 0; m < 5; m++) onFace(put, rArchSolid(0.4, 0.75, 0.06), dark, 0, 0, a, 2.01, -1.5 + m * 0.75, y1 + 0.18);
+  }
+  put(box(4.4, 0.16, 4.4), stoneD, { p: [0, y1 + H2 + 0.08, 0] });
+  // roof parapet of small domes, rooftop mosque
+  const yr = y1 + H2 + 0.16;
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    for (let m = 0; m < 6; m++) onFace(put, sph(0.14, 6, 4), stone, 0, 0, a, 2.1, -1.65 + m * 0.66, yr + 0.1);
+  }
+  put(box(1.8, 0.7, 1.8), stone, { p: [0, yr + 0.35, 0] });
+  put(cyl(0.7, 0.7, 0.14, 14), stoneD, { p: [0, yr + 0.77, 0] });
+  put(roundDome(0.68, 0.62, 14), stone, { p: [0, yr + 0.82, 0] });
+  put(cone(0.04, 0.24, 5), gold, { p: [0, yr + 1.55, 0] });
+  // corner minarets
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const mx = sx * 2.3, mz = sz * 2.3;
+    put(cyl(0.64, 0.7, 0.4, 10), stoneD, { p: [mx, y0 + 0.2, mz] });
+    put(cyl(0.5, 0.56, 3.9, 12), stone, { p: [mx, y0 + 0.4 + 1.95, mz] });
+    for (const yy of [1.4, 2.8]) put(cyl(0.53, 0.53, 0.1, 12), stoneD, { p: [mx, yy, mz] });
+    let y = y0 + 4.3;
+    put(cyl(0.7, 0.58, 0.14, 14), stoneD, { p: [mx, y + 0.07, mz] });
+    put(ring(0.58, 0.68, 0.24, 14), stone, { p: [mx, y + 0.14, mz] });
+    put(cyl(0.4, 0.46, 1.4, 12), stone, { p: [mx, y + 0.7, mz] });
+    y += 1.4;
+    put(cyl(0.54, 0.42, 0.12, 12), stoneD, { p: [mx, y + 0.06, mz] });
+    put(ring(0.44, 0.52, 0.2, 12), stone, { p: [mx, y + 0.12, mz] });
+    put(cyl(0.3, 0.36, 0.9, 10), stone, { p: [mx, y + 0.57, mz] });
+    y += 1.02;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      put(cyl(0.03, 0.035, 0.5, 6), stone, { p: [mx + Math.sin(a) * 0.26, y + 0.25, mz + Math.cos(a) * 0.26] });
+    }
+    put(cyl(0.36, 0.36, 0.07, 10), stoneD, { p: [mx, y + 0.53, mz] });
+    put(onionDome(0.34, 0.75, 14), stone, { p: [mx, y + 0.56, mz] });
+    put(cone(0.03, 0.22, 5), gold, { p: [mx, y + 1.4, mz] });
+  }
+  return 5.2;
+};
+
+/** bangle stalls: striped awning over tables piled with coloured bangles */
+const bangleStall: Maker = (put, R) => {
+  const cols = ['#c8553a', '#d9a23a', '#3f7fb0', '#8a5fa8', '#3f9a8a', '#d4708f', '#7fae52'];
+  for (const [x, z, yw] of [[0, 0, 0.15], [3.2, 1.6, -0.45]] as const) {
+    const t = (p: P3): { p: P3; r: P3 } => ({ p: [x + Math.cos(yw) * p[0] + Math.sin(yw) * p[2], p[1], z - Math.sin(yw) * p[0] + Math.cos(yw) * p[2]], r: [0, yw, 0] });
+    put(box(2.0, 0.08, 0.9), '#7a5a3a', t([0, 0.72, 0]));
+    for (const px of [-0.9, 0.9]) for (const pz of [-0.38, 0.38]) put(box(0.07, 0.72, 0.07), '#6b4a2e', t([px, 0.36, pz]));
+    for (const px of [-0.95, 0.95]) put(box(0.06, 2.0, 0.06), '#6b4a2e', t([px, 1.0, -0.45]));
+    for (let k = 0; k < 8; k++) put(box(0.27, 0.06, 1.15), k % 2 ? '#f4efe2' : pick(R, ['#c8553a', '#3f7fb0']), { ...t([-0.95 + k * 0.27 + 0.135, 2.05, -0.05]), r: [0.18, yw, 0] });
+    for (let k = 0; k < 6; k++) {
+      const px = -0.75 + k * 0.3, c = cols[(k + (x > 1 ? 3 : 0)) % cols.length];
+      for (let s = 0; s < 4; s++) put(new THREE.TorusGeometry(0.1, 0.025, 4, 10), c, { ...t([px, 0.8 + s * 0.05, 0.08]), r: [Math.PI / 2, 0, 0] });
+    }
+    for (let k = 0; k < 4; k++) put(box(0.03, 0.6, 0.03), '#6b4a2e', t([-0.6 + k * 0.4, 1.35, -0.4]));
+    put(box(1.8, 0.04, 0.05), '#6b4a2e', t([0, 1.65, -0.4]));
+    for (let k = 0; k < 6; k++) for (let s = 0; s < 3; s++) put(new THREE.TorusGeometry(0.08, 0.02, 4, 8), cols[(k + s * 2) % cols.length], t([-0.75 + k * 0.3, 1.5 - s * 0.05, -0.4]));
+    put(cyl(0.2, 0.22, 0.4, 8), '#7a5a3a', t([0, 0.2, 0.9]));
+  }
+  return 3.8;
+};
+
+/** named monuments: display title and a line for the toast. Keyed by function, since .name is mangled in builds. */
+const NAMED = new Map<Maker, [string, string]>([
+  [howrah, ['Howrah Bridge', 'Steel cantilever over the Hooghly, no nuts or bolts in the span.']],
+  [victoria, ['Victoria Memorial', 'White marble in Kolkata, built to honour a queen.']],
+  [gateway, ['Gateway of India', 'Basalt arch facing Bombay harbour, finished in 1924.']],
+  [terminus, ['CSMT', 'Victorian Gothic station, the busiest in the city.']],
+  [indiaGate, ['India Gate', 'A war memorial in red sandstone at the end of Rajpath.']],
+  [qutub, ['Qutub Minar', 'A brick tower of five storeys, started in 1199.']],
+  [hawaMahal, ['Hawa Mahal', 'Pink sandstone palace of 953 small windows, built in 1799.']],
+  [taj, ['Taj Mahal', 'White marble tomb in Agra, finished around 1653.']],
+  [charminar, ['Charminar', 'Four minarets over four arches in Hyderabad, built in 1591.']],
+]);
+export interface Monument { id: string; title: string; line: string; x: number; z: number; r: number }
+/** every named monument placed so far, in world coordinates; main.ts toasts when the rider passes one */
+export const monuments: Monument[] = [];
+
 const MAIN: Record<string, Maker[]> = {
   kolkata: [howrah, victoria, ambassador, tramLine],
   bombay: [gateway, terminus, padmini, doubleDecker],
   delhi: [indiaGate, qutub, autoRickshaw, boulevardLamps],
+  jaipur: [hawaMahal, jantarMantar, cycleRickshaw, boulevardLamps],
+  agra: [taj, tonga, boulevardLamps],
+  hyderabad: [charminar, bangleStall, autoRickshaw, boulevardLamps],
   meadow: [cabin, windmill, gazebo, well],
   autumn: [barn, cabin, windmill, well],
   pine: [cabin, tents, tents, well],
@@ -679,6 +988,9 @@ const PROPS: Record<string, { kinds: Prop[]; gap: number }> = {
   kolkata: { kinds: [streetLamp('#2f4a3a', '#ffd98a'), shopSign, bollard, shopSign], gap: 9 },
   bombay: { kinds: [streetLamp('#e8e4d8', '#fff2c0'), bollard, milestone, bollard], gap: 8 },
   delhi: { kinds: [streetLamp('#6b3a2a', '#ffe9a0'), milestone, signpost, bollard], gap: 10 },
+  jaipur: { kinds: [streetLamp('#8a4a3a', '#ffe0a0'), shopSign, milestone, bollard], gap: 9 },
+  agra: { kinds: [streetLamp('#e8e4d8', '#fff2c0'), bollard, milestone, signpost], gap: 10 },
+  hyderabad: { kinds: [streetLamp('#3a4a5a', '#ffe9a0'), shopSign, bollard, milestone], gap: 9 },
   limbo: { kinds: [ghostPost, ghostPost, stoneCairn], gap: 16 },
   meadow: { kinds: [milestone, fenceBit, signpost, shrine], gap: 14 },
   autumn: { kinds: [fenceBit, signpost, milestone, fenceBit], gap: 13 },
@@ -763,6 +1075,11 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
       const rr = mk(put, r, accent) * SC;
       addCircle(x + plan.ox, z + plan.oz, rr * 0.7, owner);
       spots.push({ x, z, rr });
+      const nm = NAMED.get(mk);
+      if (nm) {
+        const id = `${plan.index}:${nm[0]}`;
+        if (!monuments.some((m) => m.id === id)) monuments.push({ id, title: nm[0], line: nm[1], x: x + plan.ox, z: z + plan.oz, r: Math.max(14, rr + 8) });
+      }
       if (typeof location !== 'undefined' && location.search.includes('at=')) ((globalThis as unknown as { __marks?: unknown[] }).__marks ??= []).push({ n: mk.name, x: x + plan.ox, z: z + plan.oz, yaw });
       return true;
     }

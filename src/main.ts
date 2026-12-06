@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { monuments } from "./world/islandmarks";
 import './ui/style.css';
 import { buildChase } from './ride/camera';
 import { buildInput, type Action, type Hand } from './ride/input';
 import { METRES_PER_UNIT, impact, makeBike, putOnRoad, step } from './ride/motion';
-import { buildRider } from './ride/rider';
+import { makeRider, KTM, KTM_ROOM, KTM_SEED, cleanRoom } from './ride/mode';
 import type { LandmarkId } from './types';
 import { buildMap } from './ui/map';
 import { addCircle } from './world/colliders';
@@ -86,7 +87,7 @@ function start() {
   const sea = buildSea();
   scene.add(sea.mesh);
   const qs = new URLSearchParams(location.search);
-  const seed = parseInt(qs.get('seed') ?? '', 10) || 7;
+  const seed = KTM ? KTM_SEED : parseInt(qs.get('seed') ?? '', 10) || 7;
   const stream = buildStream(scene, mat, seed);
 
   const landmarks = buildLandmarks(mat);
@@ -105,13 +106,13 @@ function start() {
   scene.add(fx.mesh);
   const sky = buildSky(scene);
   const look: Look = loadLook();
-  let rider = buildRider(mat, look);
+  let rider = makeRider(mat, look);
   scene.add(rider.root);
   function rebuildRider(): void {
     const pos = rider.root.position.clone(), ry = rider.root.rotation.y;
-    scene.remove(rider.root);
+    scene.remove(rider.root); rider.dispose?.();
     rider.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); });
-    rider = buildRider(mat, look);
+    rider = makeRider(mat, look);
     rider.root.position.copy(pos); rider.root.rotation.y = ry;
     scene.add(rider.root);
   }
@@ -124,6 +125,7 @@ function start() {
   const chase = buildChase(camera);
   const map = buildMap($<HTMLCanvasElement>('map'));
   const found = new Set<LandmarkId>();
+  const foundMon = new Set<string>();
   const near = new Set<LandmarkId>();
 
   /* ---------------------------------------------------------------- sound */
@@ -327,6 +329,7 @@ function start() {
   let voice: Voice | null = null;
   function joinRoom(room: string, host: boolean): void {
     if (coop) return;
+    if (room === KTM_ROOM && !KTM) { location.replace(`${location.pathname}?room=ktm3`); return; }
     voice = buildVoice((d) => coop?.rtc(d), (st, heard) => {
       micBtn.dataset.v = st; micBtn.dataset.heard = heard ? '1' : '0';
       if (st === 'blocked') toast('Mic is blocked', 'Allow the microphone for this site in your browser settings.', 4);
@@ -334,7 +337,7 @@ function start() {
     micBtn.hidden = false;
     document.querySelector<HTMLElement>('.voice-row')!.hidden = false;
     coop = buildCoop(room, look, seed, host, {
-      onFriend: (f) => { if (!host && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); if (host && voice && !voice.connected) void voice.call(); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
+      onFriend: (f) => { if (!host && !KTM && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); if (host && voice && !voice.connected) void voice.call(); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
       onBell: () => { ding(); const p = friend.pose; if (p) props.bell(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1, p.z)); },
       onLeave: () => { friendGone = 5; voice?.hangup(); toast('Your friend left', 'Keep riding.', 3); },
       onRtc: (d) => void voice?.onSignal(d),
@@ -373,9 +376,9 @@ function start() {
     if (paused) setPaused(false);
     toast('Back with your friend', '', 2);
   });
-  coInput.addEventListener('input', () => { coInput.value = coInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
+  coInput.addEventListener('input', () => { coInput.value = cleanRoom(coInput.value); });
   coJoin.addEventListener('submit', (e) => { e.preventDefault(); if (coInput.value.length === 4) joinRoom(coInput.value, false); else { coInput.focus(); toast('Room code', 'Type the 4 letters your friend sees.', 3); } });
-  const roomQ = (qs.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const roomQ = cleanRoom(qs.get('room') ?? '');
   for (const b of handButtons) b.addEventListener('click', () => begin(b.dataset.hand as Hand));
 
   document.addEventListener('visibilitychange', () => {
@@ -504,6 +507,7 @@ function start() {
       const t = m ? 1 : 0;
       moodK += (t - moodK) * (1 - Math.exp(-worldDt * 1.2));
       sky.mood = moodK;
+      canvas.style.filter = moodK > 0.01 ? `grayscale(${Math.min(1, moodK * 1.15).toFixed(3)}) contrast(1.06)` : "";
       if (m) moodTint.set(m.fog);
       if (moodK > 0.001) {
         fog.color.lerp(moodTint, moodK * 0.85);
@@ -528,6 +532,12 @@ function start() {
           else toast(PLACE_NAMES[p.id], PLACE_LINES[p.id]);
         }
       } else if (d > reach + 4) near.delete(p.id);
+    }
+    if (live) {
+      for (const mo of monuments) {
+        if (foundMon.has(mo.id)) continue;
+        if (Math.hypot(mo.x - bike.x, mo.z - bike.z) < mo.r) { foundMon.add(mo.id); toast(mo.title, mo.line, 4); }
+      }
     }
     sea.follow(rider.root.position.x, rider.root.position.z);
     stream.update(bike.x, bike.z, 4, friend.pose ? [friend.pose] : []);

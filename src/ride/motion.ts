@@ -1,4 +1,5 @@
 /** Arcade bicycle physics. Units: world units and seconds. */
+import { KTM } from './mode';
 import { eachNear } from '../world/colliders';
 import { LAKES, walkable, ROAD_HALF, ROAD_N, closestRoadIndex, heightAt, nearRoad, road, roadDir, allTracks, bridgeAt } from '../world/ground';
 import type { Path } from '../world/ground';
@@ -6,7 +7,8 @@ import { clamp, damp } from '../world/util';
 
 export const METRES_PER_UNIT = 1.7;
 const BODY = 0.2;
-const TOP = 6.6;
+const TOP = KTM ? 12 : 6.6;
+const PUSH = KTM ? 5.2 : 3.4;
 
 export interface Input { steer: number; pedal: number; brake: number }
 
@@ -103,10 +105,10 @@ export function step(b: Bike, input: Input, dt: number, animals: readonly { x: n
   b.offRoad = nearRoad(b.x, b.z).d > ROAD_HALF + 0.15;
 
   b.onBridge = bridgeAt(b.x, b.z) !== null;
-  const top = b.onBridge ? 4.6 : TOP;
+  const top = b.onBridge ? (KTM ? 7 : 4.6) : TOP;
   const v = b.speed;
   let a = 0;
-  if (pedal > 0 && !brake) a += pedal * 3.4 * Math.max(0, 1 - Math.max(v, 0) / top);
+  if (pedal > 0 && !brake) a += pedal * PUSH * Math.max(0, 1 - Math.max(v, 0) / top);
   // rolling resistance and air drag, heavier in the grass
   const drag = (0.22 + 0.028 * v * v) * (b.offRoad ? 1.8 : 1);
   a -= Math.sign(v) * drag;
@@ -120,7 +122,7 @@ export function step(b: Bike, input: Input, dt: number, animals: readonly { x: n
     next = damp(next, 0, 8, dt);
   }
   // a hill alone never rolls the bike backwards fast
-  b.speed = clamp(next, -1, b.onBridge ? 5.2 : 8.5);
+  b.speed = clamp(next, -1, b.onBridge ? (KTM ? 8 : 5.2) : (KTM ? 14 : 8.5));
   b.pedalling = pedal > 0.05 && !brake;
 
   const grip = clamp(Math.abs(b.speed) / 0.8, 0.3, 1);

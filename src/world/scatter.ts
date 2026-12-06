@@ -202,12 +202,12 @@ function kindList(): Kind[] {
     { geo: rockGeo(), count: 800, scale: [0.6, 1.8], solid: 0.36, margin: 0.7, shadow: true, clump: 0, seed: 5 },
     { geo: mushroomGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.4, seed: 6 },
     { geo: sunflowerGeo(), count: 900, scale: [0.8, 1.2], solid: 0, margin: 0.2, shadow: false, clump: 0.66, seed: 7 },
-    { geo: tallGrassGeo(), count: 1800, scale: [0.8, 1.4], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 8 },
-    { geo: fernGeo(), count: 700, scale: [0.8, 1.3], solid: 0, margin: 0.2, shadow: false, clump: 0.55, seed: 9 },
+    { geo: tallGrassGeo(), count: 800, scale: [0.8, 1.4], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 8 },
+    { geo: fernGeo(), count: 380, scale: [0.8, 1.3], solid: 0, margin: 0.2, shadow: false, clump: 0.55, seed: 9 },
     { geo: logGeo(), count: 90, scale: [0.9, 1.5], solid: 0.18, margin: 0.5, shadow: true, clump: 0, seed: 10 },
     { geo: stumpGeo(), count: 70, scale: [0.8, 1.4], solid: 0.2, margin: 0.4, shadow: true, clump: 0, seed: 11 },
     { geo: deadGeo(), count: 520, scale: [0.9, 1.7], solid: 0.1, margin: 0.8, shadow: true, clump: 0.5, seed: 13 },
-    { geo: reedGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.7, seed: 12 },
+    { geo: reedGeo(), count: 300, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.7, seed: 12 },
   ]);
 }
 
@@ -275,7 +275,7 @@ export interface Grass {
 }
 
 export function buildGrass(): Grass {
-  const SPACING = 0.62, RADIUS = 20;
+  const SPACING = 0.9, RADIUS = 20;
   const MAX = Math.ceil((Math.PI * RADIUS * RADIUS) / (SPACING * SPACING)) + 64;
   const mat = toon({ snowFlat: true });
   const tufts = new THREE.InstancedMesh(tuftGeo(), mat, MAX);
@@ -306,7 +306,7 @@ export function buildGrass(): Grass {
         for (let j = cj - n; j <= cj + n; j++) {
           const x = (i + hash(i, j, 1) - 0.5) * SPACING, z = (j + hash(i, j, 2) - 0.5) * SPACING;
           const d = Math.hypot(x - px, z - pz);
-          if (d > RADIUS || hash(i, j, 3) < 0.2 || isBlocked(x, z)) continue;
+          if (d > RADIUS || hash(i, j, 3) < 0.4 || isBlocked(x, z)) continue;
           const sc = (0.65 + hash(i, j, 4) * 0.75) * (1 - smooth(RADIUS * 0.65, RADIUS, d));
           e.set(0, hash(i, j, 5) * Math.PI * 2, 0);
           m4.compose(p.set(x, heightAt(x, z), z), q.setFromEuler(e), s.setScalar(Math.max(sc, 0.001)));

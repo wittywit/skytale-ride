@@ -44,13 +44,16 @@ const CITIES: Biome[] = [
   { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#7fae52', b: '#9bc562', c: '#6a9a40', meadow: '#c4c46c', bank: '#d8c08a', bed: '#7c8a6a', density: 1.2, skip: [13] },
   { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#b6c98f', b: '#d2dba6', c: '#9fb67c', meadow: '#e3dcaa', bank: '#f0dca4', bed: '#6f94a8', density: 1.0, skip: [13] },
   { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#a3ae5a', b: '#bcc46c', c: '#8a9646', meadow: '#cfc672', bank: '#d6a47e', bed: '#8a8f6a', density: 0.9, skip: [13] },
+  { name: 'jaipur', city: 'Jaipur', road: 'stone', a: '#b8b062', b: '#d0c57a', c: '#a39a52', meadow: '#dccb86', bank: '#e2a98a', bed: '#8a8f6a', density: 0.8, skip: [13] },
+  { name: 'agra', city: 'Agra', road: 'sand', a: '#b4b860', b: '#cfd078', c: '#9ea450', meadow: '#dcd392', bank: '#ead7a8', bed: '#7fa0a2', density: 0.9, skip: [13] },
+  { name: 'hyderabad', city: 'Hyderabad', road: 'cobble', a: '#aeb068', b: '#c8c680', c: '#989a56', meadow: '#d8cc8c', bank: '#dcc496', bed: '#7a9a96', density: 0.9, skip: [13] },
 ];
 
 /** pale ghostly mood island: grey-white ground, thick fog, bare trees */
 const LIMBO: Biome = {
-  name: 'limbo', road: 'pale', a: '#cfd2d4', b: '#dcdfe0', c: '#bfc3c6', meadow: '#d6d9da', bank: '#e2e4e4', bed: '#aab0b4',
-  density: 0.7, mood: { fog: '#dfe3e6', near: 0.12, far: 0.5 }, skip: [1, 2, 3, 4, 6, 7, 9, 12],
-  grass: '#c9cdcf', flowers: false,
+  name: 'limbo', road: 'pale', a: '#8c8f92', b: '#a4a7aa', c: '#6f7276', meadow: '#9a9d9f', bank: '#c4c6c8', bed: '#3a3d41',
+  density: 0.7, mood: { fog: '#b9bcbf', near: 0.04, far: 0.26 }, skip: [1, 2, 3, 4, 6, 7, 9, 12],
+  grass: '#85888b', flowers: false,
 };
 
 function pickBiome(seed: number, index: number, pick: number): Biome {
