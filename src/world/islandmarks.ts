@@ -1078,7 +1078,7 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
       const nm = NAMED.get(mk);
       if (nm) {
         const id = `${plan.index}:${nm[0]}`;
-        if (!monuments.some((m) => m.id === id)) monuments.push({ id, title: nm[0], line: nm[1], x: x + plan.ox, z: z + plan.oz, r: Math.max(14, rr + 8) });
+        if (!monuments.some((m) => m.id === id)) monuments.push({ id, title: nm[0], line: nm[1], x: x + plan.ox, z: z + plan.oz, r: Math.max(34, rr + 26) });
       }
       if (typeof location !== 'undefined' && location.search.includes('at=')) ((globalThis as unknown as { __marks?: unknown[] }).__marks ??= []).push({ n: mk.name, x: x + plan.ox, z: z + plan.oz, yaw });
       return true;

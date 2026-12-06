@@ -38,7 +38,7 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
   group.add(shadow);
   scene.add(group);
 
-  const N = 28;
+  const N = 72;
   const dustMat = new THREE.SpriteMaterial({ map: tex, color: '#cdb98f', transparent: true, opacity: 0, depthWrite: false });
   const puffs = Array.from({ length: N }, () => {
     const s = new THREE.Sprite(dustMat.clone());
@@ -57,16 +57,16 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
       shadowMat.opacity = 0.72 + clamp(speed / 6, 0, 1) * 0.12;
 
       const sin = Math.sin(heading), cos = Math.cos(heading);
-      if (!reduced && speed > 1.2) {
-        acc += dt * (3 + speed * 1.6);
+      if (speed > 1.2) {
+        acc += dt * (8 + speed * 3) * (reduced ? 0.4 : 1);
         while (acc >= 1) {
           acc -= 1;
           const p = puffs[next++ % N];
           const side = (Math.random() - 0.5) * width * 0.6;
-          p.s.position.set(x - sin * rear + cos * side, y + 0.05, z - cos * rear - sin * side);
+          p.s.position.set(x - sin * rear + cos * side, y + 0.1, z - cos * rear - sin * side);
           p.age = 0;
-          p.life = 0.7 + Math.random() * 0.5;
-          p.size = 0.14 + Math.random() * 0.1;
+          p.life = 0.9 + Math.random() * 0.6;
+          p.size = 0.3 + Math.random() * 0.2;
           p.vx = -sin * speed * 0.18 + (Math.random() - 0.5) * 0.25;
           p.vz = -cos * speed * 0.18 + (Math.random() - 0.5) * 0.25;
           p.vy = 0.12 + Math.random() * 0.14;
@@ -82,8 +82,8 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
         p.s.position.y += p.vy * dt;
         p.s.position.z += p.vz * dt;
         p.vy *= 0.97;
-        p.s.scale.setScalar(p.size * (1 + k * 2.6));
-        (p.s.material as THREE.SpriteMaterial).opacity = 0.42 * (1 - k) * Math.min(1, k * 8) * clamp(speed / 3, 0.3, 1);
+        p.s.scale.setScalar(p.size * (1 + k * 3.2));
+        (p.s.material as THREE.SpriteMaterial).opacity = 0.7 * (1 - k) * Math.min(1, k * 8) * clamp(speed / 3, 0.5, 1);
       }
     },
     dispose() {
