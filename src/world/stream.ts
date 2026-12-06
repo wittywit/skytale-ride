@@ -14,6 +14,7 @@ import type { Bridge } from './bridge';
 import { disposeIslandGroup, islandMeshes, planIsland } from './island';
 import type { IslandPlan } from './island';
 import { rng } from './util';
+import { HALF } from './terrain';
 
 /** Road index in the valley where the first bridge leaves. */
 export const PIER_INDEX = 510;
@@ -66,7 +67,9 @@ export function buildStream(scene: THREE.Scene, mat: THREE.Material, seed: numbe
     }
     const r = rng(seed * 313 + k * 17 + 3);
     const len = k === 1 ? 44 : 30 + r() * 18;
-    const plan = planIsland(seed, k, { x: from.x + from.dx * len, z: from.z + from.dz * len, dx: from.dx, dz: from.dz });
+    const avoid = [{ x: 0, z: 0, r: HALF }];
+    for (let j = 1; j < k; j++) { const q = entry(j).plan; avoid.push({ x: q.ox, z: q.oz, r: q.R * 1.08 }); }
+    const plan = planIsland(seed, k, { x: from.x + from.dx * len, z: from.z + from.dz * len, dx: from.dx, dz: from.dz }, avoid);
     return (entries[k] = { plan, from, len, live: false, cancelled: false });
   }
 

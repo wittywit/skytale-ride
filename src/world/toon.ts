@@ -41,6 +41,8 @@ export interface ToonOpts {
   opacity?: number;
   emissive?: THREE.ColorRepresentation;
   side?: THREE.Side;
+  /** facade shading: lit window grid and plaster noise on tall walls flagged with aSway > 0.5 */
+  city?: boolean;
 }
 
 export function toon(o: ToonOpts = {}): THREE.MeshToonMaterial {
@@ -67,7 +69,8 @@ export function toon(o: ToonOpts = {}): THREE.MeshToonMaterial {
         `#include <common>
 uniform float uTime; uniform vec2 uWind; uniform float uWindStr;
 varying vec3 vWorldPos;
-${sway ? 'attribute float aSway;' : ''}`,
+${sway || o.city ? 'attribute float aSway;' : ''}
+${o.city ? 'varying float vFacade; varying vec3 vWN;' : ''}`,
       )
       .replace(
         '#include <project_vertex>',
@@ -89,6 +92,7 @@ ${
 }`
     : ''
 }
+${o.city ? 'vFacade = aSway; vWN = normalize(mat3(modelMatrix) * normal);' : ''}
 vWorldPos = wp.xyz;
 mvPosition = viewMatrix * wp;
 gl_Position = projectionMatrix * mvPosition;`,
@@ -99,7 +103,8 @@ gl_Position = projectionMatrix * mvPosition;`,
         `#include <common>
 uniform float uWet; uniform float uSnow; uniform float uSnowMask; uniform float uWetMask;
 uniform vec3 uRimColor; uniform float uRimStr;
-varying vec3 vWorldPos;`,
+varying vec3 vWorldPos;
+${o.city ? 'varying float vFacade; varying vec3 vWN; float winLit = 0.0; float hash21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }' : ''}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -110,11 +115,33 @@ varying vec3 vWorldPos;`,
   diffuseColor.rgb *= 1.0 - uWet * uWetMask * 0.3;
   float sn = ${o.snowFlat ? '0.8' : 'smoothstep(0.42, 0.78, up)'} * uSnow * uSnowMask;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), sn);
+${
+  o.city
+    ? `  vec3 fn = normalize(vWN);
+  if (vFacade > 0.5 && abs(fn.y) < 0.3) {
+    vec2 tg = normalize(vec2(-fn.z, fn.x));
+    float u = dot(vWorldPos.xz, tg) / 1.15;
+    float v = vWorldPos.y / 1.0;
+    vec2 cell = vec2(floor(u), floor(v));
+    vec2 f = vec2(fract(u), fract(v));
+    float h = hash21(cell + floor(fn.xz * 2.0 + 0.5) * 17.0);
+    diffuseColor.rgb *= 0.9 + 0.1 * h;
+    float win = step(0.2, f.x) * step(f.x, 0.72) * step(0.28, f.y) * step(f.y, 0.8);
+    float frame = step(0.14, f.x) * step(f.x, 0.78) * step(0.2, f.y) * step(f.y, 0.86) - win;
+    float lit = step(0.7, h);
+    vec3 glass = mix(vec3(0.2, 0.3, 0.4), vec3(1.0, 0.82, 0.48), lit);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, frame);
+    diffuseColor.rgb = mix(diffuseColor.rgb, glass, win);
+    winLit = win * lit;
+  }`
+    : ''
+}
 }`,
       )
       .replace(
         '#include <opaque_fragment>',
         `{
+  ${o.city ? 'outgoingLight += vec3(1.0, 0.78, 0.4) * winLit * 0.55;' : ''}
   vec3 vdir = normalize(vViewPosition);
   float rim = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0);
   outgoingLight += uRimColor * rim * uRimStr;
@@ -122,6 +149,6 @@ varying vec3 vWorldPos;`,
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => `sky-toon-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}`;
+  m.customProgramCacheKey = () => `sky-toon-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}`;
   return m;
 }

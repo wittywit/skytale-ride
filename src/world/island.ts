@@ -32,7 +32,7 @@ export interface Biome {
 }
 
 const BIOMES: Biome[] = [
-  { name: 'meadow', road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [] },
+  { name: 'meadow', road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
   { name: 'autumn', road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9, 13] },
   { name: 'pine', road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7, 13] },
   { name: 'dry', road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12, 13] },
@@ -41,9 +41,9 @@ const BIOMES: Biome[] = [
 
 
 const CITIES: Biome[] = [
-  { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#8fae6a', b: '#a8c27a', c: '#7b9a58', meadow: '#c0c97e', bank: '#d8c08a', bed: '#7c8a6a', density: 0.45, skip: [1, 3, 4, 6, 7, 9, 13] },
-  { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#b9c79c', b: '#cdd8ac', c: '#a4b585', meadow: '#d3d8a4', bank: '#e2d2a8', bed: '#6f94a8', density: 0.35, skip: [1, 3, 4, 6, 7, 9, 13] },
-  { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#a9b86a', b: '#bccb7e', c: '#97a85a', meadow: '#c9cf86', bank: '#d6a47e', bed: '#8a8f6a', density: 0.45, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#9bb05e', b: '#b5c46e', c: '#86994c', meadow: '#cfc77a', bank: '#d8c08a', bed: '#7c8a6a', density: 0.55, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#c4d1a8', b: '#d8e0bc', c: '#aebd92', meadow: '#dfe0b4', bank: '#ecdcae', bed: '#6f94a8', density: 0.2, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#8fb25a', b: '#a6c46c', c: '#789a46', meadow: '#c2d078', bank: '#d6a47e', bed: '#8a8f6a', density: 0.3, skip: [1, 3, 4, 6, 7, 9, 13] },
 ];
 
 /** pale ghostly mood island: grey-white ground, thick fog, bare trees */
@@ -109,7 +109,10 @@ function pointGrid(pts: { x: number; z: number }[], cell = 6) {
  * entry: where the incoming bridge ends (world) and the unit direction it travels.
  * The island centre is placed so that point is the island's arrival.
  */
-export function planIsland(seed: number, index: number, entry: { x: number; z: number; dx: number; dz: number }): IslandPlan {
+export function planIsland(
+  seed: number, index: number, entry: { x: number; z: number; dx: number; dz: number },
+  avoid: { x: number; z: number; r: number }[] = [],
+): IslandPlan {
   const r = rng(seed * 7919 + index * 104729 + 13);
   const R = 62 + r() * 24;
   const biome = pickBiome(seed, index, r());
@@ -130,7 +133,26 @@ export function planIsland(seed: number, index: number, entry: { x: number; z: n
   const ox = entry.x - A.x, oz = entry.z - A.z;
 
   // leave on the far side, turned up to one radian either way
-  const dAng = aAng + Math.PI + (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.7);
+  const sgn = r() < 0.5 ? -1 : 1, turn = 0.3 + r() * 0.7;
+  // the next island lands about 100 units past D, so keep that spot clear of every earlier island
+  const clearance = (ang: number): number => {
+    const rd = 0.84 * R * wobble(ang);
+    const nx = ox + Math.cos(ang) * (rd + 100), nz = oz + Math.sin(ang) * (rd + 100);
+    let m = 1e9;
+    for (const a of avoid) m = Math.min(m, Math.hypot(nx - a.x, nz - a.z) - a.r - 84);
+    return m;
+  };
+  let dAng = aAng + Math.PI + sgn * turn;
+  if (avoid.length && clearance(dAng) < 0) {
+    let best = dAng, bc = clearance(dAng);
+    for (let t = 0.3; t <= 2.4; t += 0.1) {
+      for (const sg of [sgn, -sgn]) {
+        const ang = aAng + Math.PI + sg * t, c = clearance(ang);
+        if (c > bc) { bc = c; best = ang; }
+      }
+    }
+    dAng = best;
+  }
   const Rd = 0.84 * R * wobble(dAng);
   const D = { x: Math.cos(dAng) * Rd, z: Math.sin(dAng) * Rd };
   const out = { x: Math.cos(dAng), z: Math.sin(dAng) };

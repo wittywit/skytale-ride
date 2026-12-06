@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { addCircle } from './colliders';
 import { SEA } from './ground';
 import type { IslandPlan } from './island';
+import { toon } from './toon';
 import { Builder, prism, rng, xf } from './util';
 import type { Xf } from './util';
 
@@ -377,9 +378,68 @@ function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; 
   }
 }
 
+
+// ---- city frontage: rows of facades along the road, shaded by the city toon material (aSway 1 = facade) ----
+type Facade = { w: number; h: [number, number]; d: number; wall: string[]; roof: string; trim: string };
+const FRONT: Record<string, Facade> = {
+  kolkata: { w: 3.2, h: [2.4, 4.6], d: 2.6, wall: ['#e8c25a', '#d9a23a', '#c9805a', '#e6d7a8', '#9bb59a'], roof: '#8a4a32', trim: '#f4efe4' },
+  bombay: { w: 3.6, h: [3.0, 6.4], d: 2.8, wall: ['#f1e6c8', '#9fc3c8', '#e9d29a', '#f4efe4', '#d9a2a0'], roof: '#c8553a', trim: '#fff8e6' },
+  delhi: { w: 4.0, h: [2.2, 3.8], d: 3.2, wall: ['#c9694a', '#b85a3e', '#d98a62', '#e0b48a', '#a85238'], roof: '#e8d6b0', trim: '#f2e2c2' },
+};
+const facadeBlock = (f: Facade, R: () => number): Maker => (put) => {
+  const h = f.h[0] + R() * (f.h[1] - f.h[0]);
+  const w = f.w * (0.85 + R() * 0.4);
+  const wall = pick(R, f.wall);
+  put(box(w, h, f.d), wall, { p: [0, h / 2, 0] });
+  put(box(w + 0.3, 0.22, f.d + 0.3), f.trim, { p: [0, h + 0.1, 0] });
+  if (R() < 0.5) put(roof(w, 0.9, f.d), f.roof, { p: [0, h + 0.2, 0] });
+  else put(box(w * 0.4, 0.6, f.d * 0.4), f.trim, { p: [w * 0.15, h + 0.5, 0] });
+  put(box(w * 0.7, 0.3, 0.5), pick(R, ACCENTS), { p: [0, 1.1, f.d / 2 + 0.25] }); // shop awning
+  return 0;
+};
+
+function cityFront(plan: IslandPlan, b: Builder, spots: { x: number; z: number; rr: number }[], owner: number): void {
+  const f = FRONT[plan.biome.name];
+  if (!f) return;
+  const { island, R: rad, local } = plan;
+  const r = rng(plan.seed * 53 + plan.index * 211 + 3);
+  const mk = facadeBlock(f, r);
+  let i = 8 + Math.floor(r() * 4);
+  let n = 0;
+  const placed: { x: number; z: number }[] = [];
+  while (i < local.length - 8) {
+    const p = local[i], q = local[i + 2];
+    i += 5 + Math.floor(r() * 3);
+    if (Math.hypot(p.x, p.z) / rad > 0.66) continue;
+    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1;
+    for (const side of [-1, 1]) {
+      if (r() < 0.25) continue;
+      const off = 6.6 + r() * 1.2;
+      const x = p.x + (-dz / len) * off * side, z = p.z + (dx / len) * off * side;
+      const y = island.heightAt(x, z);
+      if (y < SEA + 1.4 || island.isBlocked(x, z, 0)) continue;
+      if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rr + 3)) continue;
+      if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue;
+      const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.12; // front faces the road
+      const put: Put = (geo, color, t2) => {
+        if (t2) xf(geo, t2);
+        xf(geo, { r: [0, yaw, 0] });
+        xf(geo, { p: [x, y - 0.3, z] });
+        b.add(geo, color, 1, 0.12);
+      };
+      mk(put, r, '');
+      addCircle(x + plan.ox, z + plan.oz, 2.1, owner);
+      placed.push({ x, z });
+      n++;
+    }
+  }
+}
+
 const EXTRAS = [standingStones, flowerRing, flagPoles, lanterns];
 
 /** One merged mesh of all landmarks for an island (null if none fit). Colliders are tagged with `owner`. */
+let _cityMat: THREE.Material | null = null;
+const cityMat = (): THREE.Material => (_cityMat ??= toon({ vertexColors: true, sway: false, city: true }));
 const SC = 1.6; // buildings read small beside the forest
 
 export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: number): THREE.Mesh | null {
@@ -431,8 +491,9 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
   if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
   roadProps(plan, b, spots);
+  if (city) cityFront(plan, b, spots, owner);
   if (b.empty) return null;
-  const mesh = new THREE.Mesh(b.build(), mat);
+  const mesh = new THREE.Mesh(b.build(), city ? cityMat() : mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
