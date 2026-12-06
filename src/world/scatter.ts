@@ -103,6 +103,19 @@ function logGeo(): THREE.BufferGeometry {
   return b.build();
 }
 
+/** bare gnarled tree for Limbo: dark trunk with a few crooked boughs */
+function deadGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(913));
+  const bark = '#4a4d52', twig = '#5a5e63';
+  b.add(new THREE.CylinderGeometry(0.06, 0.15, 1.9, 6), bark, 0.01, 0.02, { p: [0.04, 0.95, 0], r: [0, 0, -0.06] });
+  const boughs: [number, number, number, number, number][] = [[0.0, 1.3, 0.7, 0.9, 0.5], [0, 1.5, -0.6, -0.8, 0.45], [0.1, 1.75, 0.55, 0.3, 0.38], [0, 1.9, 0.0, 0.1, 0.5], [0.05, 1.1, -0.9, 0.7, 0.4]];
+  boughs.forEach(([x, y, a, tilt, len], i) => {
+    b.add(new THREE.CylinderGeometry(0.015, 0.045, len * 2, 5), i % 2 ? twig : bark, 0.02, 0.03, { p: [x + Math.sin(a) * len * 0.5, y + len * 0.55, Math.cos(a) * len * 0.5], r: [Math.cos(a) * tilt, 0, -Math.sin(a) * tilt] });
+    b.add(new THREE.CylinderGeometry(0.008, 0.02, len, 4), twig, 0.03, 0.03, { p: [x + Math.sin(a) * len * 1.1, y + len * 1.4, Math.cos(a) * len * 1.1], r: [Math.cos(a) * (tilt + 0.7), 0, -Math.sin(a) * (tilt + 0.7)] });
+  });
+  return b.build();
+}
+
 function stumpGeo(): THREE.BufferGeometry {
   const b = new Builder(rng(912));
   b.add(new THREE.CylinderGeometry(0.17, 0.23, 0.3, 8), '#7a5a3c', 0, 0.03, { p: [0, 0.15, 0] });
@@ -193,6 +206,7 @@ function kindList(): Kind[] {
     { geo: fernGeo(), count: 700, scale: [0.8, 1.3], solid: 0, margin: 0.2, shadow: false, clump: 0.55, seed: 9 },
     { geo: logGeo(), count: 90, scale: [0.9, 1.5], solid: 0.18, margin: 0.5, shadow: true, clump: 0, seed: 10 },
     { geo: stumpGeo(), count: 70, scale: [0.8, 1.4], solid: 0.2, margin: 0.4, shadow: true, clump: 0, seed: 11 },
+    { geo: deadGeo(), count: 520, scale: [0.9, 1.7], solid: 0.1, margin: 0.8, shadow: true, clump: 0.5, seed: 13 },
     { geo: reedGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.7, seed: 12 },
   ]);
 }
@@ -255,6 +269,8 @@ export function* forestGen(mat: THREE.Material, o: ForestOpts): Generator<void, 
 
 export interface Grass {
   group: THREE.Group;
+  /** set from the island under the rider: flat tint (or null) and whether wildflowers grow */
+  style: { tint: THREE.Color | null; flowers: boolean };
   update(x: number, z: number): void;
 }
 
@@ -274,10 +290,13 @@ export function buildGrass(): Grass {
     const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  let lx = 1e9, lz = 1e9;
+  let lx = 1e9, lz = 1e9, lastF = true, lastT: THREE.Color | null = null;
+  const style = { tint: null as THREE.Color | null, flowers: true };
   return {
     group,
+    style,
     update(px, pz) {
+      if (style.flowers !== lastF || style.tint !== lastT) { lastF = style.flowers; lastT = style.tint; lx = 1e9; }
       if ((px - lx) ** 2 + (pz - lz) ** 2 < 4) return;
       lx = px; lz = pz;
       const ci = Math.round(px / SPACING), cj = Math.round(pz / SPACING);
@@ -291,14 +310,14 @@ export function buildGrass(): Grass {
           const sc = (0.65 + hash(i, j, 4) * 0.75) * (1 - smooth(RADIUS * 0.65, RADIUS, d));
           e.set(0, hash(i, j, 5) * Math.PI * 2, 0);
           m4.compose(p.set(x, heightAt(x, z), z), q.setFromEuler(e), s.setScalar(Math.max(sc, 0.001)));
-          const bloom = noise2(x * 0.22 + 40, z * 0.22) > 0.63 && hash(i, j, 6) < 0.4;
+          const bloom = style.flowers && noise2(x * 0.22 + 40, z * 0.22) > 0.63 && hash(i, j, 6) < 0.4;
           if (bloom && f < flowers.instanceMatrix.count) {
             flowers.setMatrixAt(f, m4);
             flowers.setColorAt(f, petals[Math.floor(hash(i, j, 7) * petals.length)]);
             f++;
           } else if (t < MAX) {
             tufts.setMatrixAt(t, m4);
-            tufts.setColorAt(t, groundColor(x, z, col).multiplyScalar(1.12));
+            tufts.setColorAt(t, style.tint ? col.copy(style.tint).multiplyScalar(0.92 + hash(i, j, 8) * 0.16) : groundColor(x, z, col).multiplyScalar(1.12));
             t++;
           }
         }

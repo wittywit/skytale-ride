@@ -24,27 +24,42 @@ export interface Biome {
   mood?: { fog: string; near: number; far: number };
   /** forest kind seeds to leave out */
   skip: number[];
+  /** flat tint for the grass ring near the rider; flowers=false drops the wildflowers */
+  grass?: string;
+  flowers?: boolean;
+  /** display name of a city island (arrival toast) */
+  city?: string;
 }
 
 const BIOMES: Biome[] = [
   { name: 'meadow', road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [] },
-  { name: 'autumn', road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9] },
-  { name: 'pine', road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7] },
-  { name: 'dry', road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12] },
-  { name: 'lush', road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1] },
+  { name: 'autumn', road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9, 13] },
+  { name: 'pine', road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7, 13] },
+  { name: 'dry', road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12, 13] },
+  { name: 'lush', road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1, 13] },
+];
+
+
+const CITIES: Biome[] = [
+  { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#8fae6a', b: '#a8c27a', c: '#7b9a58', meadow: '#c0c97e', bank: '#d8c08a', bed: '#7c8a6a', density: 0.45, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#b9c79c', b: '#cdd8ac', c: '#a4b585', meadow: '#d3d8a4', bank: '#e2d2a8', bed: '#6f94a8', density: 0.35, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#a9b86a', b: '#bccb7e', c: '#97a85a', meadow: '#c9cf86', bank: '#d6a47e', bed: '#8a8f6a', density: 0.45, skip: [1, 3, 4, 6, 7, 9, 13] },
 ];
 
 /** pale ghostly mood island: grey-white ground, thick fog, bare trees */
 const LIMBO: Biome = {
   name: 'limbo', road: 'pale', a: '#cfd2d4', b: '#dcdfe0', c: '#bfc3c6', meadow: '#d6d9da', bank: '#e2e4e4', bed: '#aab0b4',
   density: 0.7, mood: { fog: '#dfe3e6', near: 0.12, far: 0.5 }, skip: [1, 2, 3, 4, 6, 7, 9, 12],
+  grass: '#c9cdcf', flowers: false,
 };
 
 function pickBiome(seed: number, index: number, pick: number): Biome {
   // limbo shows up on roughly one island in five, from the seed only so both riders agree
   const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('theme') : null;
   if (forced === 'limbo') return LIMBO;
-  if (forced) { const f = BIOMES.find((b) => b.name === forced); if (f) return f; }
+  if (forced) { const f = [...BIOMES, ...CITIES].find((b) => b.name === forced); if (f) return f; }
+  // every third island is a city, rotating through the three so none repeats back to back
+  if (index > 0 && index % 3 === 0) return CITIES[(index / 3 + seed) % CITIES.length];
   if (index > 0 && rng(seed * 31 + index * 977 + 5)() < 0.2) return LIMBO;
   return BIOMES[Math.floor(pick * BIOMES.length)];
 }

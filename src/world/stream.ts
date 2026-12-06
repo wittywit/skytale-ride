@@ -147,6 +147,7 @@ export function buildStream(scene: THREE.Scene, mat: THREE.Material, seed: numbe
     get current() { return cur; },
     get pending() { return jobs.length; },
     plan: (k: number): IslandPlan | null => (k >= 1 ? entry(k).plan : null),
+    biomeOf: (k: number) => (k >= 1 ? entry(k).plan.biome : undefined),
     mood: (k: number) => (k >= 1 ? entry(k).plan.biome.mood : undefined),
     biome: (k: number): string => (k >= 1 ? entry(k).plan.biome.name : 'valley'),
     /** Where to put the bike to start on island k, facing along its road. */

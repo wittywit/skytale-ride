@@ -79,6 +79,7 @@ function start() {
   prepareValley();
   scene.add(buildForest(mat));
   const grass = buildGrass();
+  const grassTint = new THREE.Color();
   scene.add(grass.group);
   const props = buildProps(mat);
   scene.add(props.group);
@@ -173,6 +174,7 @@ function start() {
   let paused = true, started = false;
   const sheet = $('sheet'), hud = $('hud'), go = $<HTMLButtonElement>('go');
   let toastTimer = 0;
+  let lastWelcome = -1;
   const toast = (title: string, line = '', seconds = 3.2) => {
     const el = $('toast');
     el.querySelector('strong')!.textContent = title;
@@ -493,6 +495,10 @@ function start() {
     {
       // pale mood islands pull the fog in and tint it; eased so crossing a bridge fades
       const m = stream.mood(stream.current);
+      const bi = stream.biomeOf(stream.current);
+      grass.style.flowers = bi?.flowers !== false;
+      if (stream.current !== lastWelcome) { lastWelcome = stream.current; if (bi?.city) toast(`Welcome to ${bi.city}`, 'A small stylised island.', 3.5); }
+      grass.style.tint = bi?.grass ? (grassTint.set(bi.grass), grassTint) : null;
       const t = m ? 1 : 0;
       moodK += (t - moodK) * (1 - Math.exp(-worldDt * 1.2));
       sky.mood = moodK;

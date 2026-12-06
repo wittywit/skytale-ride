@@ -52,6 +52,9 @@ const BY_BIOME: Record<string, Kind[]> = {
   pine: ['elk', 'moose', 'deer', 'wolf', 'fox'],
   dry: ['horse', 'goat', 'bison', 'fox', 'rabbit'],
   lush: ['cow', 'deer', 'rabbit', 'horse', 'goat', 'chowchow'],
+  kolkata: ['cow', 'chowchow', 'goat'],
+  bombay: ['chowchow', 'cow', 'rabbit'],
+  delhi: ['cow', 'chowchow', 'horse'],
 };
 
 interface Model {

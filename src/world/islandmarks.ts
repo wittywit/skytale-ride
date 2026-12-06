@@ -152,7 +152,140 @@ const lanterns: Maker = (put, _R, ac) => {
   return 4.0;
 };
 
+
+// ---- city kit: loose stylised Indian landmarks, chunky toon shapes ----
+const sph = (r: number, ws = 10, hs = 6) => new THREE.SphereGeometry(r, ws, hs);
+/** upright arch: two piers and a half-ring on top, opening along z */
+const archWay = (put: Put, w: number, h: number, depth: number, col: string) => {
+  put(box(w * 0.22, h, depth), col, { p: [-w * 0.39, h / 2, 0] });
+  put(box(w * 0.22, h, depth), col, { p: [w * 0.39, h / 2, 0] });
+  put(new THREE.TorusGeometry(w * 0.28, w * 0.1, 5, 12, Math.PI), col, { p: [0, h, 0], s: [1, 1, depth / (w * 0.2)] });
+  put(box(w, h * 0.16, depth), col, { p: [0, h + w * 0.34, 0] });
+};
+const car = (put: Put, x: number, z: number, yaw: number, body: string, top: string, long = 1) => {
+  const t = (p: [number, number, number]) => ({ p: [x + Math.cos(yaw) * p[0] + Math.sin(yaw) * p[2], p[1], z - Math.sin(yaw) * p[0] + Math.cos(yaw) * p[2]] as [number, number, number], r: [0, yaw, 0] as [number, number, number] });
+  put(box(2.6 * long, 0.55, 1.2), body, t([0, 0.55, 0]));
+  put(box(1.4 * long, 0.5, 1.05), top, t([-0.1, 1.05, 0]));
+  for (const wx of [-0.85, 0.85]) for (const wz of [-0.6, 0.6]) put(cyl(0.28, 0.28, 0.2, 8), '#26262a', { ...t([wx * long, 0.28, wz]), r: [Math.PI / 2, yaw, 0] });
+};
+const lampRow = (put: Put, n: number, gap: number, col = '#3a3d42') => {
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * gap;
+    put(cyl(0.07, 0.1, 2.4, 5), col, { p: [x, 1.2, 0] });
+    put(sph(0.28, 6, 4), '#ffe9a0', { p: [x, 2.5, 0] });
+  }
+};
+
+const howrah: Maker = (put) => {
+  const steel = '#6b7a86', deck = '#4d5660';
+  for (const sx of [-4.2, 4.2]) {
+    put(box(0.55, 6.4, 0.55), steel, { p: [sx, 3.2, -0.9] });
+    put(box(0.55, 6.4, 0.55), steel, { p: [sx, 3.2, 0.9] });
+    put(box(0.5, 0.4, 2.2), steel, { p: [sx, 6.4, 0] });
+    put(box(0.4, 0.3, 2.0), steel, { p: [sx, 4.2, 0] });
+  }
+  put(box(10.8, 0.5, 2.4), deck, { p: [0, 1.5, 0] });
+  put(box(11.6, 0.3, 0.3), steel, { p: [0, 6.5, -0.9] });
+  put(box(11.6, 0.3, 0.3), steel, { p: [0, 6.5, 0.9] });
+  for (const sz of [-0.9, 0.9]) for (let i = 0; i < 6; i++) {
+    const x = -3.4 + i * 1.36;
+    put(box(0.12, 5.2, 0.12), steel, { p: [x, 4.0, sz], r: [0, 0, (i - 2.5) * 0.09] });
+  }
+  return 6.2;
+};
+const victoria: Maker = (put) => {
+  const w = '#f2eee2', d = '#e4dfd0';
+  put(box(8, 0.8, 5), d, { p: [0, 0.4, 0] });
+  put(box(6.4, 2.6, 3.6), w, { p: [0, 2.1, 0] });
+  put(box(2.4, 1.2, 2.4), w, { p: [0, 4.0, 0] });
+  put(cyl(1.3, 1.3, 1.0, 12), w, { p: [0, 4.9, 0] });
+  put(sph(1.5, 12, 7), '#f7f4ea', { p: [0, 5.4, 0] });
+  put(cone(0.18, 1.0, 6), '#3a6b52', { p: [0, 7.2, 0] });
+  for (const sx of [-3.2, 3.2]) for (const sz of [-1.8, 1.8]) put(sph(0.6, 8, 5), w, { p: [sx, 3.7, sz] });
+  put(box(2.0, 1.8, 0.3), '#3d3a38', { p: [0, 1.7, 1.85] });
+  return 5.6;
+};
+const ambassador: Maker = (put) => { car(put, 0, 0, 0.3, '#f2b81c', '#e5a812'); car(put, 3.2, 1.2, -0.4, '#f2b81c', '#e5a812'); return 3.2; };
+const tramLine: Maker = (put) => {
+  for (let i = 0; i < 3; i++) put(cyl(0.08, 0.1, 3.4, 5), '#3a3d42', { p: [(i - 1) * 3.4, 1.7, 0] });
+  put(box(6.9, 0.05, 0.05), '#2a2a2e', { p: [0, 3.3, 0] });
+  put(box(2.6, 1.5, 1.2), '#3f8a63', { p: [0, 0.95, 1.5] });
+  put(box(2.6, 0.35, 1.2), '#f3efe2', { p: [0, 1.85, 1.5] });
+  return 4.2;
+};
+
+const gateway: Maker = (put) => {
+  const stone = '#d6b56e';
+  put(box(6.4, 0.7, 4), '#b9a27a', { p: [0, 0.35, 0] });
+  archWay(put, 5.6, 3.6, 2.6, stone);
+  for (const sx of [-2.2, 2.2]) {
+    put(cyl(0.45, 0.45, 0.5, 8), stone, { p: [sx, 4.4, 0] });
+    put(sph(0.5, 8, 5), stone, { p: [sx, 4.9, 0] });
+  }
+  put(cyl(0.9, 0.9, 0.5, 10), stone, { p: [0, 6.5, 0] });
+  put(sph(0.95, 10, 6), stone, { p: [0, 6.9, 0] });
+  return 4.6;
+};
+const terminus: Maker = (put) => {
+  const wall = '#c9b79a', red = '#a8573e';
+  put(box(9, 2.6, 3.2), wall, { p: [0, 1.3, 0] });
+  put(box(3.4, 3.8, 3.4), wall, { p: [0, 1.9, 0] });
+  put(cyl(1.2, 1.4, 1.6, 8), red, { p: [0, 4.6, 0] });
+  put(sph(1.5, 10, 6), '#d8cdb8', { p: [0, 5.4, 0] });
+  put(cone(0.3, 2.6, 6), '#d8cdb8', { p: [0, 7.7, 0] });
+  for (const sx of [-3.8, 3.8]) {
+    put(cyl(0.6, 0.7, 3.8, 6), wall, { p: [sx, 1.9, 0] });
+    put(cone(0.75, 1.6, 6), red, { p: [sx, 4.6, 0] });
+  }
+  put(box(2.0, 1.0, 0.3), '#5a3b2a', { p: [0, 0.7, 1.75] });
+  return 5.4;
+};
+const padmini: Maker = (put) => { car(put, 0, 0, 0.2, '#1c1c20', '#f2c230'); car(put, 3.3, 1.0, -0.5, '#1c1c20', '#f2c230'); return 3.4; };
+const doubleDecker: Maker = (put) => {
+  put(box(5.2, 1.4, 1.7), '#c8362e', { p: [0, 0.95, 0] });
+  put(box(5.0, 1.2, 1.65), '#d8443a', { p: [0, 2.2, 0] });
+  put(box(5.1, 0.12, 1.75), '#f3efe2', { p: [0, 1.62, 0] });
+  for (const wx of [-1.7, 1.7]) for (const wz of [-0.8, 0.8]) put(cyl(0.38, 0.38, 0.25, 8), '#26262a', { p: [wx, 0.38, wz], r: [Math.PI / 2, 0, 0] });
+  return 3.2;
+};
+
+const indiaGate: Maker = (put) => {
+  const red = '#c98a6a';
+  put(box(7.4, 0.5, 5), '#b0b09a', { p: [0, 0.25, 0] });
+  put(box(6.4, 0.5, 4), '#bd9a7a', { p: [0, 0.75, 0] });
+  archWay(put, 5.2, 4.6, 2.6, red);
+  put(box(5.8, 0.4, 3), red, { p: [0, 6.0, 0] });
+  put(box(4.4, 0.3, 2.4), '#d6a98a', { p: [0, 6.3, 0] });
+  put(cyl(0.9, 1.0, 0.3, 10), '#3a3d42', { p: [0, 6.6, 0] });
+  return 4.6;
+};
+const qutub: Maker = (put) => {
+  const cols = ['#c4573a', '#d68a52', '#c4573a', '#e0b078', '#c4573a'];
+  const h = 1.7;
+  put(cyl(1.5, 1.7, 0.5, 12), '#a99a84', { p: [0, 0.25, 0] });
+  for (let i = 0; i < 5; i++) {
+    const rb = 1.25 - i * 0.17, rt = rb - 0.15, y = 0.5 + i * h;
+    put(cyl(rt, rb, h, 12), cols[i], { p: [0, y + h / 2, 0] });
+    put(cyl(rb + 0.3, rb + 0.3, 0.14, 12), '#8a6a52', { p: [0, y + h, 0] });
+  }
+  put(sph(0.5, 8, 5), '#d9cdb8', { p: [0, 9.3, 0] });
+  return 2.6;
+};
+const autoRickshaw: Maker = (put) => {
+  for (const [x, z, yw] of [[0, 0, 0.3], [2.8, 1.3, -0.5]] as const) {
+    put(box(1.5, 0.6, 1.0), '#f0c52a', { p: [x, 0.7, z], r: [0, yw, 0] });
+    put(box(1.4, 0.9, 1.0), '#2f7d4f', { p: [x - 0.1, 1.45, z], r: [0, yw, 0] });
+    put(box(1.5, 0.1, 1.1), '#2f7d4f', { p: [x - 0.1, 1.95, z], r: [0, yw, 0] });
+    for (const wz of [-0.4, 0.4]) put(cyl(0.26, 0.26, 0.16, 8), '#26262a', { p: [x + 0.6, 0.26, z + wz], r: [Math.PI / 2, yw, 0] });
+  }
+  return 2.8;
+};
+const boulevardLamps: Maker = (put) => { lampRow(put, 5, 2.2); return 5.2; };
+
 const MAIN: Record<string, Maker[]> = {
+  kolkata: [howrah, victoria, ambassador, tramLine],
+  bombay: [gateway, terminus, padmini, doubleDecker],
+  delhi: [indiaGate, qutub, autoRickshaw, boulevardLamps],
   meadow: [cabin, windmill, gazebo, well],
   autumn: [barn, cabin, windmill, well],
   pine: [cabin, tents, tents, well],
@@ -171,8 +304,9 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   const b = new Builder(rng(plan.index * 13 + 1));
   const makers = MAIN[biome.name] ?? MAIN.meadow;
   const accent = ACCENTS[(plan.index * 5 + plan.seed) % ACCENTS.length];
-  const first = Math.floor(r() * makers.length);
-  const want = 2 + Math.floor(r() * 3);
+  const city = !!biome.city;
+  const first = city ? 0 : Math.floor(r() * makers.length);
+  const want = city ? makers.length : 2 + Math.floor(r() * 3);
   const spots: { x: number; z: number; rr: number }[] = [];
 
   const tryPlace = (mk: Maker, shore: boolean): boolean => {
@@ -209,8 +343,8 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
 
   let made = 0;
   for (let i = 0; i < want; i++) if (tryPlace(makers[(first + i) % makers.length], false)) made++;
-  if (tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
-  if (r() < 0.5 && tryPlace(lighthouse, true)) made++;
+  if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
+  if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
   if (!made || b.empty) return null;
   const mesh = new THREE.Mesh(b.build(), mat);
   mesh.castShadow = true;
