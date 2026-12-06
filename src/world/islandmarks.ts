@@ -11,7 +11,7 @@ import { toon } from './toon';
 import { Builder, prism, rng, xf } from './util';
 import type { Xf } from './util';
 
-type Put = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, t?: Xf) => void;
+type Put = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, t?: Xf, plain?: boolean) => void;
 type Maker = (put: Put, R: () => number, accent: string) => number;
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -380,21 +380,55 @@ function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; 
 
 
 // ---- city frontage: rows of facades along the road, shaded by the city toon material (aSway 1 = facade) ----
-type Facade = { w: number; h: [number, number]; d: number; wall: string[]; roof: string; trim: string };
+type Facade = { w: number; h: [number, number]; d: number; wall: string[]; roof: string; trim: string; style: 'colonial' | 'deco' | 'mughal' };
 const FRONT: Record<string, Facade> = {
-  kolkata: { w: 3.2, h: [2.4, 4.6], d: 2.6, wall: ['#e8c25a', '#d9a23a', '#c9805a', '#e6d7a8', '#9bb59a'], roof: '#8a4a32', trim: '#f4efe4' },
-  bombay: { w: 3.6, h: [3.0, 6.4], d: 2.8, wall: ['#f1e6c8', '#9fc3c8', '#e9d29a', '#f4efe4', '#d9a2a0'], roof: '#c8553a', trim: '#fff8e6' },
-  delhi: { w: 4.0, h: [2.2, 3.8], d: 3.2, wall: ['#c9694a', '#b85a3e', '#d98a62', '#e0b48a', '#a85238'], roof: '#e8d6b0', trim: '#f2e2c2' },
+  kolkata: { style: 'colonial', w: 3.2, h: [2.0, 3.6], d: 2.6, wall: ['#e8c25a', '#d9a23a', '#c9805a', '#e6d7a8', '#9bb59a'], roof: '#8a4a32', trim: '#f4efe4' },
+  bombay: { style: 'deco', w: 3.4, h: [2.2, 3.8], d: 2.8, wall: ['#f1e6c8', '#9fc3c8', '#e9d29a', '#f4efe4', '#d9a2a0'], roof: '#c8553a', trim: '#fff8e6' },
+  delhi: { style: 'mughal', w: 3.8, h: [1.8, 3.0], d: 3.2, wall: ['#c9694a', '#b85a3e', '#d98a62', '#e0b48a', '#a85238'], roof: '#e8d6b0', trim: '#f2e2c2' },
 };
 const facadeBlock = (f: Facade, R: () => number): Maker => (put) => {
   const h = f.h[0] + R() * (f.h[1] - f.h[0]);
   const w = f.w * (0.85 + R() * 0.4);
   const wall = pick(R, f.wall);
+  const front = f.d / 2;
   put(box(w, h, f.d), wall, { p: [0, h / 2, 0] });
-  put(box(w + 0.3, 0.22, f.d + 0.3), f.trim, { p: [0, h + 0.1, 0] });
-  if (R() < 0.5) put(roof(w, 0.9, f.d), f.roof, { p: [0, h + 0.2, 0] });
-  else put(box(w * 0.4, 0.6, f.d * 0.4), f.trim, { p: [w * 0.15, h + 0.5, 0] });
-  put(box(w * 0.7, 0.3, 0.5), pick(R, ACCENTS), { p: [0, 1.1, f.d / 2 + 0.25] }); // shop awning
+  put(box(w + 0.3, 0.22, f.d + 0.3), f.trim, { p: [0, h + 0.1, 0] }, true);
+  put(box(w + 0.2, 0.4, f.d + 0.2), '#7a7466', { p: [0, 0.2, 0] }, true); // plinth
+  if (f.style === 'colonial') {
+    // first floor balcony with railing, pilasters, hipped tile roof, optional turret
+    put(box(w * 0.9, 0.12, 0.7), f.trim, { p: [0, h * 0.5, front + 0.3] }, true);
+    for (let i = 0; i < 6; i++) put(box(0.06, 0.4, 0.06), '#3a3a36', { p: [(i / 5 - 0.5) * w * 0.86, h * 0.5 + 0.26, front + 0.62] }, true);
+    put(box(w * 0.88, 0.05, 0.05), '#3a3a36', { p: [0, h * 0.5 + 0.48, front + 0.62] }, true);
+    for (const sx of [-1, 1]) put(box(0.22, h, 0.2), f.trim, { p: [sx * (w / 2 - 0.05), h / 2, front + 0.08] }, true);
+    put(roof(w + 0.3, 0.8 + R() * 0.5, f.d + 0.3), f.roof, { p: [0, h + 0.2, 0] }, true);
+    if (R() < 0.3) {
+      put(cyl(0.55, 0.55, h + 0.8, 8), wall, { p: [w / 2 - 0.3, (h + 0.8) / 2, -front + 0.3] });
+      put(cone(0.75, 0.9, 8), f.roof, { p: [w / 2 - 0.3, h + 1.25, -front + 0.3] }, true);
+    }
+  } else if (f.style === 'deco') {
+    // stepped setbacks, curved corner, vertical fins, rooftop tank
+    const h2 = 0.7 + R() * 0.9;
+    put(box(w * 0.78, h2, f.d * 0.78), pick(R, f.wall), { p: [0, h + 0.22 + h2 / 2, 0] });
+    put(box(w * 0.82, 0.14, f.d * 0.82), f.trim, { p: [0, h + 0.22 + h2 + 0.05, 0] }, true);
+    put(cyl(0.7, 0.7, h, 10), wall, { p: [w / 2, h / 2, front - 0.1] });
+    for (let i = -1; i <= 1; i += 2) put(box(0.14, h + 0.3, 0.2), f.trim, { p: [i * w * 0.28, (h + 0.3) / 2, front + 0.08] }, true);
+    put(box(w * 0.6, 0.16, 0.9), f.roof, { p: [0, 1.4, front + 0.45] }, true); // canopy over the door
+    if (R() < 0.6) put(cyl(0.3, 0.3, 0.7, 8), '#7f8a8e', { p: [-w * 0.2, h + 0.22 + h2 + 0.5, 0] }, true);
+    else put(box(0.1, 1.1, 0.1), f.roof, { p: [0, h + 0.22 + h2 + 0.6, 0] }, true);
+  } else {
+    // mughal: arched gate bay, parapet teeth, corner chhatri with dome
+    put(box(w * 0.34, h * 0.62, 0.3), f.trim, { p: [0, h * 0.31, front + 0.1] }, true);
+    put(cyl(w * 0.17, w * 0.17, 0.3, 10), f.trim, { p: [0, h * 0.62, front + 0.1], r: [Math.PI / 2, 0, 0] }, true);
+    put(box(w * 0.22, h * 0.5, 0.34), '#2a2420', { p: [0, h * 0.25, front + 0.12] }, true);
+    for (let i = 0; i < 7; i++) put(box(0.22, 0.3, 0.22), f.trim, { p: [(i / 6 - 0.5) * (w - 0.3), h + 0.36, front - 0.1] }, true);
+    for (const sx of [-1, 1]) {
+      put(cyl(0.05, 0.05, 0.8, 5), f.trim, { p: [sx * (w / 2 - 0.3), h + 0.6, -front + 0.4] }, true);
+      put(cyl(0.05, 0.05, 0.8, 5), f.trim, { p: [sx * (w / 2 - 0.6), h + 0.6, -front + 0.4] }, true);
+      put(new THREE.SphereGeometry(0.42, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), R() < 0.5 ? '#e8d6b0' : '#d8dfe2', { p: [sx * (w / 2 - 0.45), h + 1.0, -front + 0.4] }, true);
+    }
+    if (R() < 0.5) put(new THREE.SphereGeometry(w * 0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#e8e2d0', { p: [0, h + 0.22, 0] }, true);
+  }
+  if (R() < 0.7) put(box(w * 0.7, 0.3, 0.5), pick(R, ACCENTS), { p: [0, 1.1, front + 0.25] }, true); // shop awning
   return 0;
 };
 
@@ -421,11 +455,11 @@ function cityFront(plan: IslandPlan, b: Builder, spots: { x: number; z: number; 
       if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rr + 3)) continue;
       if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue;
       const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.12; // front faces the road
-      const put: Put = (geo, color, t2) => {
+      const put: Put = (geo, color, t2, plain) => {
         if (t2) xf(geo, t2);
         xf(geo, { r: [0, yaw, 0] });
         xf(geo, { p: [x, y - 0.3, z] });
-        b.add(geo, color, 1, 0.12);
+        b.add(geo, color, plain ? 0 : 1, plain ? 0.04 : 0.12);
       };
       mk(put, r, '');
       addCircle(x + plan.ox, z + plan.oz, 2.1, owner);
