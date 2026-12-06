@@ -19,7 +19,7 @@ export function buildInput(opts: {
   // touch: one finger on the pedal-hand side pedals and steers; any other finger looks around
   type Finger = { role: 'ride' | 'look' | 'idle'; x: number; y: number; sx: number; sy: number; at: number; tap: boolean };
   const fingers = new Map<number, Finger>();
-  let hand: Hand = 'right', touchSteer = 0;
+  let hand: Hand = 'right', touchSteer = 0, smoothSteer = 0, smoothPedal = 0, lastRead = performance.now();
   let lastTap: { at: number; x: number; y: number } | null = null;
   // translucent ghosts that show where the thumbs are (touch only)
   const mk = (cls: string, html: string) => {
@@ -55,6 +55,7 @@ export function buildInput(opts: {
     keys.clear();
     fingers.clear();
     touchSteer = 0;
+    smoothSteer = 0;
     lastTap = null;
     steerGhost.classList.remove('on');
   };
@@ -118,8 +119,16 @@ export function buildInput(opts: {
     setHand(h: Hand) { hand = h; },
     get dragging() { return has('look'); },
     read(): Input {
-      let steer = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + touchSteer;
-      let pedal = down('KeyW', 'ArrowUp') || has('ride') ? 1 : 0;
+      // ease thumb steering and pedal on and off so taps and wobbles do not jerk the bike
+      const now = performance.now(), dt = Math.min(0.1, (now - lastRead) / 1000);
+      lastRead = now;
+      smoothSteer += (touchSteer - smoothSteer) * (1 - Math.exp(-dt * (touchSteer === 0 ? 7 : 12)));
+      if (Math.abs(smoothSteer) < 0.005) smoothSteer = 0;
+      const pedalWant = down('KeyW', 'ArrowUp') || has('ride') ? 1 : 0;
+      smoothPedal += (pedalWant - smoothPedal) * (1 - Math.exp(-dt * (pedalWant ? 8 : 5)));
+      if (smoothPedal < 0.02) smoothPedal = 0;
+      let steer = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + smoothSteer;
+      let pedal = smoothPedal;
       let brake = down('KeyS', 'ArrowDown', 'Space') ? 1 : 0;
       const gp = navigator.getGamepads?.().find((g) => g && g.mapping === 'standard');
       if (gp) {

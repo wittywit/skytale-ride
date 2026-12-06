@@ -25,6 +25,8 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
   };
   const audio = new Audio();
   audio.autoplay = true;
+  // Safari refuses play() from a relay message, so retry on any touch once a stream exists
+  addEventListener('pointerdown', () => { if (audio.srcObject && audio.paused) void audio.play().catch(() => {}); }, true);
   const set = (s: VoiceState) => { state = s; onState(state, heard); };
   const supported = typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
   if (!supported) queueMicrotask(() => set('unsupported'));
@@ -97,10 +99,12 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
     async toggle() {
       if (!supported) return;
       audio.play().catch(() => {});
+      if (mic && mic.getAudioTracks()[0]?.readyState === 'ended') mic = null; // phone locked or app switched
       if (!mic) {
         try {
           mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         } catch { set('blocked'); return; }
+        mic.getAudioTracks()[0].onended = () => { mic = null; set('off'); };
         if (sender) await sender.replaceTrack(mic.getAudioTracks()[0]);
         set('live');
         return;
@@ -110,7 +114,7 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
       set(t.enabled ? 'live' : 'muted');
     },
     /** Friend left: drop the call but keep our mic ready for the next one. */
-    hangup() { pc?.close(); pc = null; sender = null; heard = false; audio.srcObject = null; onState(state, heard); },
+    hangup() { parts.clear(); pc?.close(); pc = null; sender = null; heard = false; audio.srcObject = null; onState(state, heard); },
   };
 }
 export type Voice = ReturnType<typeof buildVoice>;
