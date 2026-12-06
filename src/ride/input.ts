@@ -37,6 +37,7 @@ export function buildInput(opts: {
   const has = (role: Finger['role']) => [...fingers.values()].some((f) => f.role === role);
 
   addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { keys.clear(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // leave Enter and Space alone on focused buttons
     if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
