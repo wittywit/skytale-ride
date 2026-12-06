@@ -136,8 +136,12 @@ function start() {
       .then((b) => { bellBuf = b; })
       .catch(() => { bellLoading = false; });
   }
+  // Starting the mic makes phones suspend or interrupt the game's audio, so wake it before each ding
+  const wake = () => { if (audio && audio.state !== 'running') void audio.resume().catch(() => {}); };
+  addEventListener('pointerdown', wake, true);
   function ding() {
     if (!sound || !audio) return;
+    wake();
     if (bellBuf) {
       const src = audio.createBufferSource(), g = audio.createGain();
       src.buffer = bellBuf;
@@ -207,7 +211,7 @@ function start() {
   const windPhase = Math.random() * 100;
 
   function onAction(a: Action | 'sound') {
-    if (a === 'mic') { if (!voice) toast('Voice chat', 'Start or join a ride together first.', 3); else if (voice.state === 'unsupported') toast('Voice needs https', 'Open the live site (https) on both phones.', 4); else void voice.toggle(); return; }
+    if (a === 'mic') { if (!voice) toast('Voice chat', 'Start or join a ride together first.', 3); else if (voice.state === 'unsupported') toast('Voice needs https', 'Open the live site (https) on both phones.', 4); else void voice.toggle().finally(wake); return; }
     if (!started) return;
     if (a === 'pause') return setPaused(!paused);
     if (a === 'sound') {
@@ -276,6 +280,7 @@ function start() {
   const handButtons = document.querySelectorAll<HTMLButtonElement>('[data-hand]');
   function begin(chosen?: Hand) {
     audio ??= new AudioContext();
+    audio.onstatechange = wake;
     loadBell();
     void audio.resume();
     voice?.resume();
