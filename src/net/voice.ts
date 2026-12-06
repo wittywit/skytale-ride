@@ -29,16 +29,17 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
   const supported = typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
   if (!supported) queueMicrotask(() => set('unsupported'));
 
-  function make(): RTCPeerConnection {
+  // The caller adds the audio slot. The answerer must reuse the slot from the offer
+  // (see answer below): a slot it adds itself is never negotiated, so its mic would go nowhere.
+  function make(caller: boolean): RTCPeerConnection {
     pc?.close();
     const p = new RTCPeerConnection(ICE);
-    const t = p.addTransceiver('audio', { direction: 'sendrecv' });
-    sender = t.sender;
+    sender = caller ? p.addTransceiver('audio', { direction: 'sendrecv' }).sender : null;
     pending = [];
     p.onicecandidate = (e) => { if (e.candidate) signal(JSON.stringify({ c: e.candidate.toJSON() })); };
     p.ontrack = (e) => { audio.srcObject = e.streams[0] ?? new MediaStream([e.track]); void audio.play().catch(() => {}); heard = true; onState(state, heard); };
     p.onconnectionstatechange = () => { if (p.connectionState === 'failed' || p.connectionState === 'closed') { heard = false; onState(state, heard); } };
-    if (mic) void sender.replaceTrack(mic.getAudioTracks()[0]);
+    if (mic && sender) void sender.replaceTrack(mic.getAudioTracks()[0]);
     pc = p;
     return p;
   }
@@ -50,7 +51,7 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
     /** Host calls this when the friend arrives. */
     async call() {
       if (!supported) return;
-      const p = make();
+      const p = make(true);
       await p.setLocalDescription(await p.createOffer());
       signal(JSON.stringify({ d: p.localDescription!.toJSON() }));
     },
@@ -73,8 +74,14 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
       try { m = JSON.parse(raw); } catch { return; }
       try {
         if (m.d?.type === 'offer') {
-          const p = make();
+          const p = make(false);
           await p.setRemoteDescription(m.d);
+          const t = p.getTransceivers().find((x) => x.receiver.track.kind === 'audio');
+          if (t) {
+            t.direction = 'sendrecv';
+            sender = t.sender;
+            if (mic) await sender.replaceTrack(mic.getAudioTracks()[0]);
+          }
           await p.setLocalDescription(await p.createAnswer());
           signal(JSON.stringify({ d: p.localDescription!.toJSON() }));
           for (const c of pending.splice(0)) await p.addIceCandidate(c);
