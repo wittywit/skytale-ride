@@ -404,6 +404,8 @@ function start() {
     const s = stream.startOn(goIsland);
     if (s) { bike.x = s.x; bike.z = s.z; bike.heading = s.heading; }
   }
+  const at = (qs.get('at') ?? '').split(',').map(Number);
+  if (at.length >= 2 && at.every(Number.isFinite)) { bike.x = at[0]; bike.z = at[1]; if (at[2] !== undefined) bike.heading = at[2]; }
   (window as unknown as { __ride: typeof stats }).__ride = stats;
   if (roomQ.length === 4) joinRoom(roomQ, false); // after stats exists
   (window as unknown as { __animals: typeof animals }).__animals = animals;

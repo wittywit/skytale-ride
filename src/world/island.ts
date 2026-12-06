@@ -41,9 +41,9 @@ const BIOMES: Biome[] = [
 
 
 const CITIES: Biome[] = [
-  { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#7fae52', b: '#9bc562', c: '#6a9a40', meadow: '#c4c46c', bank: '#d8c08a', bed: '#7c8a6a', density: 0.55, skip: [1, 3, 4, 6, 7, 9, 13] },
-  { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#b6c98f', b: '#d2dba6', c: '#9fb67c', meadow: '#e3dcaa', bank: '#f0dca4', bed: '#6f94a8', density: 0.2, skip: [1, 3, 4, 6, 7, 9, 13] },
-  { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#a3ae5a', b: '#bcc46c', c: '#8a9646', meadow: '#cfc672', bank: '#d6a47e', bed: '#8a8f6a', density: 0.3, skip: [1, 3, 4, 6, 7, 9, 13] },
+  { name: 'kolkata', city: 'Kolkata', road: 'cobble', a: '#7fae52', b: '#9bc562', c: '#6a9a40', meadow: '#c4c46c', bank: '#d8c08a', bed: '#7c8a6a', density: 1.2, skip: [13] },
+  { name: 'bombay', city: 'South Bombay', road: 'tarmac', a: '#b6c98f', b: '#d2dba6', c: '#9fb67c', meadow: '#e3dcaa', bank: '#f0dca4', bed: '#6f94a8', density: 1.0, skip: [13] },
+  { name: 'delhi', city: 'Delhi', road: 'tarmac', a: '#a3ae5a', b: '#bcc46c', c: '#8a9646', meadow: '#cfc672', bank: '#d6a47e', bed: '#8a8f6a', density: 0.9, skip: [13] },
 ];
 
 /** pale ghostly mood island: grey-white ground, thick fog, bare trees */

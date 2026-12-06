@@ -163,6 +163,6 @@ ${
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => `sky-toon-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}`;
+  m.customProgramCacheKey = () => `sky-toon-${o.flat === false ? 'sm' : 'fl'}-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}`;
   return m;
 }

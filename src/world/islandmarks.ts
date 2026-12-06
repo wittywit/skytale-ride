@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { addCircle } from './colliders';
 import { SEA } from './ground';
 import type { IslandPlan } from './island';
+import { archSolid, archWall, columnParts, onionDome, roundDome, rowX } from './landkit';
 import { toon } from './toon';
 import { Builder, prism, rng, xf } from './util';
 import type { Xf } from './util';
@@ -215,31 +216,69 @@ const tramLine: Maker = (put) => {
   return 4.2;
 };
 
+/** Gateway of India: yellow basalt, tall pointed arch, flanking bays, corner turrets, merlons. */
 const gateway: Maker = (put) => {
-  const stone = '#d6b56e';
-  put(box(6.4, 0.7, 4), '#b9a27a', { p: [0, 0.35, 0] });
-  archWay(put, 5.6, 3.6, 2.6, stone);
-  for (const sx of [-2.2, 2.2]) {
-    put(cyl(0.45, 0.45, 0.5, 8), stone, { p: [sx, 4.4, 0] });
-    put(sph(0.5, 8, 5), stone, { p: [sx, 4.9, 0] });
+  const stone = '#dcbc70', trim = '#c8a45c', dark = '#6e5a3a', step = '#b9a27a';
+  put(box(10.2, 0.3, 5.0), step, { p: [0, 0.15, 0] });
+  put(box(9.4, 0.3, 4.4), '#c4ad82', { p: [0, 0.45, 0] });
+  const y0 = 0.6;
+  put(archWall(4.6, 5.0, 3.2, 2.3, 3.7), stone, { p: [0, y0, 0] });
+  put(box(4.9, 0.28, 3.5), trim, { p: [0, y0 + 5.14, 0] });
+  put(box(4.9, 0.18, 3.5), trim, { p: [0, y0 + 3.9, 0] });
+  for (const x of rowX(4.4, 9)) put(box(0.3, 0.38, 0.4), stone, { p: [x, y0 + 5.47, 1.5] }), put(box(0.3, 0.38, 0.4), stone, { p: [x, y0 + 5.47, -1.5] });
+  for (const sx of [-1, 1]) {
+    put(box(2.4, 3.4, 3.0), stone, { p: [sx * 3.5, y0 + 1.7, 0] });
+    put(box(2.7, 0.22, 3.3), trim, { p: [sx * 3.5, y0 + 3.5, 0] });
+    for (const sz of [-1, 1]) {
+      put(archSolid(1.1, 2.0, 0.16), dark, { p: [sx * 3.5, y0 + 0.2, sz * 1.5] });
+      put(archSolid(0.6, 0.9, 0.16), dark, { p: [sx * 3.5, y0 + 2.2, sz * 1.5] });
+    }
+    for (const x of rowX(2.4, 5)) put(box(0.26, 0.34, 0.36), stone, { p: [sx * 3.5 + x, y0 + 3.78, 1.38] }), put(box(0.26, 0.34, 0.36), stone, { p: [sx * 3.5 + x, y0 + 3.78, -1.38] });
+    for (const sz of [-1, 1]) {
+      const tx = sx * 2.05, tz = sz * 1.45;
+      put(cyl(0.34, 0.4, 1.5, 8), stone, { p: [tx, y0 + 5.9, tz] });
+      put(cyl(0.44, 0.38, 0.14, 8), trim, { p: [tx, y0 + 6.7, tz] });
+      put(onionDome(0.42, 0.75, 14), trim, { p: [tx, y0 + 6.77, tz] });
+    }
   }
-  put(cyl(0.9, 0.9, 0.5, 10), stone, { p: [0, 6.5, 0] });
-  put(sph(0.95, 10, 6), stone, { p: [0, 6.9, 0] });
-  return 4.6;
-};
-const terminus: Maker = (put) => {
-  const wall = '#c9b79a', red = '#a8573e';
-  put(box(9, 2.6, 3.2), wall, { p: [0, 1.3, 0] });
-  put(box(3.4, 3.8, 3.4), wall, { p: [0, 1.9, 0] });
-  put(cyl(1.2, 1.4, 1.6, 8), red, { p: [0, 4.6, 0] });
-  put(sph(1.5, 10, 6), '#d8cdb8', { p: [0, 5.4, 0] });
-  put(cone(0.3, 2.6, 6), '#d8cdb8', { p: [0, 7.7, 0] });
-  for (const sx of [-3.8, 3.8]) {
-    put(cyl(0.6, 0.7, 3.8, 6), wall, { p: [sx, 1.9, 0] });
-    put(cone(0.75, 1.6, 6), red, { p: [sx, 4.6, 0] });
-  }
-  put(box(2.0, 1.0, 0.3), '#5a3b2a', { p: [0, 0.7, 1.75] });
+  put(cyl(1.1, 1.2, 0.7, 12), stone, { p: [0, y0 + 5.6, 0] });
+  put(roundDome(1.15, 1.0, 20), '#e8d49a', { p: [0, y0 + 5.95, 0] });
+  put(cone(0.07, 0.6, 6), trim, { p: [0, y0 + 7.25, 0] });
   return 5.4;
+};
+
+/** CSMT: Victorian Gothic terminus. Banded stone, pointed windows, ribbed octagonal dome, gabled wings. */
+const terminus: Maker = (put) => {
+  const cream = '#dccaa2', band = '#b0654a', roofC = '#9a4f3a', dark = '#4a3526', pale = '#e6dcc4';
+  put(box(11.4, 0.4, 4.4), '#b3a184', { p: [0, 0.2, 0] });
+  put(box(10.6, 2.8, 3.4), cream, { p: [0, 1.8, 0] }, false);
+  put(box(10.8, 0.16, 3.6), band, { p: [0, 1.3, 0] });
+  put(box(10.8, 0.2, 3.6), band, { p: [0, 3.3, 0] });
+  for (const sx of [-1, 1]) {
+    put(box(2.6, 4.4, 3.6), cream, { p: [sx * 4.0, 2.6, 0] }, false);
+    put(box(2.8, 0.18, 3.8), band, { p: [sx * 4.0, 4.0, 0] });
+    put(roof(2.9, 1.7, 3.8), roofC, { p: [sx * 4.0, 4.8, 0], r: [0, Math.PI / 2, 0] });
+    put(archSolid(0.8, 1.7, 0.14), dark, { p: [sx * 4.0, 2.6, 1.8] });
+    for (const sz of [-1, 1]) {
+      put(cyl(0.2, 0.26, 2.2, 6), cream, { p: [sx * 5.15, 5.2, sz * 1.5] });
+      put(cone(0.3, 0.8, 6), roofC, { p: [sx * 5.15, 6.7, sz * 1.5] });
+    }
+  }
+  put(box(3.4, 5.4, 3.2), cream, { p: [0, 2.9, 0.2] }, false);
+  put(box(3.6, 0.2, 3.4), band, { p: [0, 5.6, 0.2] });
+  put(archWall(2.2, 2.2, 0.5, 1.2, 1.9), pale, { p: [0, 0.4, 1.9] });
+  put(archSolid(1.2, 1.9, 0.2), dark, { p: [0, 0.4, 1.65] });
+  for (const y of [3.0, 4.4]) for (const x of [-0.9, 0.9]) put(archSolid(0.5, 1.0, 0.14), dark, { p: [x, y, 1.82] });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    put(cyl(0.3, 0.34, 1.8, 8), cream, { p: [sx * 1.7, 6.5, sz * 1.4 + 0.2] });
+    put(onionDome(0.4, 0.9, 12), roofC, { p: [sx * 1.7, 7.4, sz * 1.4 + 0.2] });
+  }
+  put(cyl(1.5, 1.6, 0.8, 8), cream, { p: [0, 6.0, 0.2] });
+  put(roundDome(1.5, 1.9, 8), pale, { p: [0, 6.4, 0.2] });
+  put(cyl(0.38, 0.45, 0.9, 8), cream, { p: [0, 8.3, 0.2] });
+  put(onionDome(0.5, 0.9, 10), roofC, { p: [0, 9.2, 0.2] });
+  put(cone(0.06, 0.7, 5), dark, { p: [0, 10.1, 0.2] });
+  return 6.4;
 };
 const padmini: Maker = (put) => { car(put, 0, 0, 0.2, '#1c1c20', '#f2c230'); car(put, 3.3, 1.0, -0.5, '#1c1c20', '#f2c230'); return 3.4; };
 const doubleDecker: Maker = (put) => {
@@ -380,100 +419,11 @@ function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; 
 
 
 // ---- city frontage: rows of facades along the road, shaded by the city toon material (aSway 1 = facade) ----
-type Facade = { w: number; h: [number, number]; d: number; wall: string[]; roof: string; trim: string; style: 'colonial' | 'deco' | 'mughal' };
-const FRONT: Record<string, Facade> = {
-  kolkata: { style: 'colonial', w: 3.2, h: [2.0, 3.6], d: 2.6, wall: ['#e8c25a', '#d9a23a', '#c9805a', '#e6d7a8', '#9bb59a'], roof: '#8a4a32', trim: '#f4efe4' },
-  bombay: { style: 'deco', w: 3.4, h: [2.2, 3.8], d: 2.8, wall: ['#f1e6c8', '#9fc3c8', '#e9d29a', '#f4efe4', '#d9a2a0'], roof: '#c8553a', trim: '#fff8e6' },
-  delhi: { style: 'mughal', w: 3.8, h: [1.8, 3.0], d: 3.2, wall: ['#c9694a', '#b85a3e', '#d98a62', '#e0b48a', '#a85238'], roof: '#e8d6b0', trim: '#f2e2c2' },
-};
-const facadeBlock = (f: Facade, R: () => number): Maker => (put) => {
-  const h = f.h[0] + R() * (f.h[1] - f.h[0]);
-  const w = f.w * (0.85 + R() * 0.4);
-  const wall = pick(R, f.wall);
-  const front = f.d / 2;
-  put(box(w, h, f.d), wall, { p: [0, h / 2, 0] });
-  put(box(w + 0.3, 0.22, f.d + 0.3), f.trim, { p: [0, h + 0.1, 0] }, true);
-  put(box(w + 0.2, 0.4, f.d + 0.2), '#7a7466', { p: [0, 0.2, 0] }, true); // plinth
-  if (f.style === 'colonial') {
-    // first floor balcony with railing, pilasters, hipped tile roof, optional turret
-    put(box(w * 0.9, 0.12, 0.7), f.trim, { p: [0, h * 0.5, front + 0.3] }, true);
-    for (let i = 0; i < 6; i++) put(box(0.06, 0.4, 0.06), '#3a3a36', { p: [(i / 5 - 0.5) * w * 0.86, h * 0.5 + 0.26, front + 0.62] }, true);
-    put(box(w * 0.88, 0.05, 0.05), '#3a3a36', { p: [0, h * 0.5 + 0.48, front + 0.62] }, true);
-    for (const sx of [-1, 1]) put(box(0.22, h, 0.2), f.trim, { p: [sx * (w / 2 - 0.05), h / 2, front + 0.08] }, true);
-    put(roof(w + 0.3, 0.8 + R() * 0.5, f.d + 0.3), f.roof, { p: [0, h + 0.2, 0] }, true);
-    if (R() < 0.3) {
-      put(cyl(0.55, 0.55, h + 0.8, 8), wall, { p: [w / 2 - 0.3, (h + 0.8) / 2, -front + 0.3] });
-      put(cone(0.75, 0.9, 8), f.roof, { p: [w / 2 - 0.3, h + 1.25, -front + 0.3] }, true);
-    }
-  } else if (f.style === 'deco') {
-    // stepped setbacks, curved corner, vertical fins, rooftop tank
-    const h2 = 0.7 + R() * 0.9;
-    put(box(w * 0.78, h2, f.d * 0.78), pick(R, f.wall), { p: [0, h + 0.22 + h2 / 2, 0] });
-    put(box(w * 0.82, 0.14, f.d * 0.82), f.trim, { p: [0, h + 0.22 + h2 + 0.05, 0] }, true);
-    put(cyl(0.7, 0.7, h, 10), wall, { p: [w / 2, h / 2, front - 0.1] });
-    for (let i = -1; i <= 1; i += 2) put(box(0.14, h + 0.3, 0.2), f.trim, { p: [i * w * 0.28, (h + 0.3) / 2, front + 0.08] }, true);
-    put(box(w * 0.6, 0.16, 0.9), f.roof, { p: [0, 1.4, front + 0.45] }, true); // canopy over the door
-    if (R() < 0.6) put(cyl(0.3, 0.3, 0.7, 8), '#7f8a8e', { p: [-w * 0.2, h + 0.22 + h2 + 0.5, 0] }, true);
-    else put(box(0.1, 1.1, 0.1), f.roof, { p: [0, h + 0.22 + h2 + 0.6, 0] }, true);
-  } else {
-    // mughal: arched gate bay, parapet teeth, corner chhatri with dome
-    put(box(w * 0.34, h * 0.62, 0.3), f.trim, { p: [0, h * 0.31, front + 0.1] }, true);
-    put(cyl(w * 0.17, w * 0.17, 0.3, 10), f.trim, { p: [0, h * 0.62, front + 0.1], r: [Math.PI / 2, 0, 0] }, true);
-    put(box(w * 0.22, h * 0.5, 0.34), '#2a2420', { p: [0, h * 0.25, front + 0.12] }, true);
-    for (let i = 0; i < 7; i++) put(box(0.22, 0.3, 0.22), f.trim, { p: [(i / 6 - 0.5) * (w - 0.3), h + 0.36, front - 0.1] }, true);
-    for (const sx of [-1, 1]) {
-      put(cyl(0.05, 0.05, 0.8, 5), f.trim, { p: [sx * (w / 2 - 0.3), h + 0.6, -front + 0.4] }, true);
-      put(cyl(0.05, 0.05, 0.8, 5), f.trim, { p: [sx * (w / 2 - 0.6), h + 0.6, -front + 0.4] }, true);
-      put(new THREE.SphereGeometry(0.42, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), R() < 0.5 ? '#e8d6b0' : '#d8dfe2', { p: [sx * (w / 2 - 0.45), h + 1.0, -front + 0.4] }, true);
-    }
-    if (R() < 0.5) put(new THREE.SphereGeometry(w * 0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#e8e2d0', { p: [0, h + 0.22, 0] }, true);
-  }
-  if (R() < 0.7) put(box(w * 0.7, 0.3, 0.5), pick(R, ACCENTS), { p: [0, 1.1, front + 0.25] }, true); // shop awning
-  return 0;
-};
-
-function cityFront(plan: IslandPlan, b: Builder, spots: { x: number; z: number; rr: number }[], owner: number): void {
-  const f = FRONT[plan.biome.name];
-  if (!f) return;
-  const { island, R: rad, local } = plan;
-  const r = rng(plan.seed * 53 + plan.index * 211 + 3);
-  const mk = facadeBlock(f, r);
-  let i = 8 + Math.floor(r() * 4);
-  let n = 0;
-  const placed: { x: number; z: number }[] = [];
-  while (i < local.length - 8) {
-    const p = local[i], q = local[i + 2];
-    i += 5 + Math.floor(r() * 3);
-    if (Math.hypot(p.x, p.z) / rad > 0.66) continue;
-    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1;
-    for (const side of [-1, 1]) {
-      if (r() < 0.25) continue;
-      const off = 6.6 + r() * 1.2;
-      const x = p.x + (-dz / len) * off * side, z = p.z + (dx / len) * off * side;
-      const y = island.heightAt(x, z);
-      if (y < SEA + 1.4 || island.isBlocked(x, z, 0)) continue;
-      if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rr + 3)) continue;
-      if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue;
-      const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.12; // front faces the road
-      const put: Put = (geo, color, t2, plain) => {
-        if (t2) xf(geo, t2);
-        xf(geo, { r: [0, yaw, 0] });
-        xf(geo, { p: [x, y - 0.3, z] });
-        b.add(geo, color, plain ? 0 : 1, plain ? 0.04 : 0.12);
-      };
-      mk(put, r, '');
-      addCircle(x + plan.ox, z + plan.oz, 2.1, owner);
-      placed.push({ x, z });
-      n++;
-    }
-  }
-}
-
 const EXTRAS = [standingStones, flowerRing, flagPoles, lanterns];
 
 /** One merged mesh of all landmarks for an island (null if none fit). Colliders are tagged with `owner`. */
 let _cityMat: THREE.Material | null = null;
-const cityMat = (): THREE.Material => (_cityMat ??= toon({ vertexColors: true, sway: false, city: true }));
+const cityMat = (): THREE.Material => (_cityMat ??= toon({ vertexColors: true, sway: false, city: true, flat: false }));
 const SC = 1.6; // buildings read small beside the forest
 
 export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: number): THREE.Mesh | null {
@@ -505,16 +455,17 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
       }
       if (!flat) continue;
       const yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.8;
-      const put: Put = (geo, color, t2) => {
+      const put: Put = (geo, color, t2, plain) => {
         if (t2) xf(geo, t2);
         xf(geo, { s: [SC, SC, SC] });
         xf(geo, { r: [0, yaw, 0] });
         xf(geo, { p: [x, y - 0.1, z] });
-        b.add(geo, color, 0, 0.05);
+        b.add(geo, color, plain === false ? 1 : 0, 0.05);
       };
       const rr = mk(put, r, accent) * SC;
       addCircle(x + plan.ox, z + plan.oz, rr * 0.7, owner);
       spots.push({ x, z, rr });
+      if (typeof location !== 'undefined' && location.search.includes('at=')) ((globalThis as unknown as { __marks?: unknown[] }).__marks ??= []).push({ n: mk.name, x: x + plan.ox, z: z + plan.oz, yaw });
       return true;
     }
     return false;
@@ -525,7 +476,6 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
   if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
   roadProps(plan, b, spots);
-  if (city) cityFront(plan, b, spots, owner);
   if (b.empty) return null;
   const mesh = new THREE.Mesh(b.build(), city ? cityMat() : mat);
   mesh.castShadow = true;
