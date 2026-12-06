@@ -10,6 +10,7 @@ type Msg =
   | { t: 'hello'; id: string; look: Look; seed: number; host: boolean }
   | { t: 'state'; id: string; s: RiderState; at: number }
   | { t: 'bell'; id: string }
+  | { t: 'rtc'; id: string; d: string }
   | { t: 'bye'; id: string };
 
 export interface Transport { send(m: Msg): void; onMessage(f: (m: Msg) => void): void; close(): void }
@@ -51,7 +52,7 @@ export function roomCode(): string {
 
 export interface Friend { look: Look; seed: number; buf: { at: number; s: RiderState }[] }
 
-export function buildCoop(room: string, look: Look, seed: number, host: boolean, cb: { onFriend(f: Friend): void; onBell(): void; onLeave(): void }) {
+export function buildCoop(room: string, look: Look, seed: number, host: boolean, cb: { onFriend(f: Friend): void; onBell(): void; onLeave(): void; onRtc?(d: string): void }) {
   const id = Math.random().toString(36).slice(2, 8);
   const tr = pickTransport(room);
   let friend: Friend | null = null;
@@ -75,6 +76,7 @@ export function buildCoop(room: string, look: Look, seed: number, host: boolean,
       friend.buf.push({ at: performance.now(), s: m.s });
       if (friend.buf.length > 30) friend.buf.shift();
     } else if (m.t === 'bell' && m.id === friendId) cb.onBell();
+    else if (m.t === 'rtc' && m.id === friendId) cb.onRtc?.(m.d);
     else if (m.t === 'bye' && m.id === friendId) { friend = null; friendId = ''; cb.onLeave(); }
   });
   hello();
@@ -91,6 +93,7 @@ export function buildCoop(room: string, look: Look, seed: number, host: boolean,
     },
     setLook(l: Look) { mine = l; hello(); },
     bell() { tr.send({ t: 'bell', id }); },
+    rtc(d: string) { tr.send({ t: 'rtc', id, d }); },
     /** Friend's state 120 ms in the past, interpolated between the two nearest samples. */
     sample(now: number): RiderState | null {
       const b = friend?.buf;

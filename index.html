@@ -41,6 +41,15 @@
       <button id="bell" class="k-only" data-act="bell" aria-label="Ring the bell (B)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zM10 21h4M12 3v2"/></svg>
       </button>
+      <div class="free-btns t-only">
+        <button class="free-btn" data-act="bell" aria-label="Ring the bell">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zM10 21h4M12 3v2"/></svg>
+        </button>
+        <button class="free-btn" id="mic" data-act="mic" aria-label="Voice chat" hidden>
+          <svg class="mic-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <svg class="mic-off" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg>
+        </button>
+      </div>
       <button class="zen-pause t-only" data-act="pause" aria-label="Pause and help">
         <svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>
       </button>
@@ -77,17 +86,18 @@
         <button id="go" class="go k-only" disabled>Building the valley</button>
         <div class="hands t-only">
           <p id="hands-label">Building the valley</p>
-          <button data-hand="left" disabled><b>Left handed</b><span>Pedal left, steer right</span></button>
-          <button data-hand="right" disabled><b>Right handed</b><span>Pedal right, steer left</span></button>
+          <button data-hand="left" disabled><b>Left handed</b><span>Hold and drag on the left</span></button>
+          <button data-hand="right" disabled><b>Right handed</b><span>Hold and drag on the right</span></button>
         </div>
         <dl class="keys">
-          <div><dt>Pedal</dt><dd class="k">W or up arrow</dd><dd class="t">Hold the bottom corner. Let go to coast.</dd></div>
-          <div><dt>Steer</dt><dd class="k">A D or side arrows</dd><dd class="t">Drag left or right on the other side</dd></div>
+          <div><dt>Pedal</dt><dd class="k">W or up arrow</dd><dd class="t">Hold a thumb on your hand side. Let go to coast.</dd></div>
+          <div><dt>Steer</dt><dd class="k">A D or side arrows</dd><dd class="t">With that thumb, drag left or right</dd></div>
           <div class="k-only"><dt>Brake, reverse</dt><dd class="k">S, down or space</dd></div>
-          <div><dt>Bell</dt><dd class="k">B</dd><dd class="t">Double tap anywhere</dd></div>
+          <div><dt>Bell</dt><dd class="k">B</dd><dd class="t">Bell button, or double tap</dd></div>
+          <div class="voice-row" hidden><dt>Voice</dt><dd class="k">V</dd><dd class="t">Mic button next to the bell</dd></div>
           <div class="k-only"><dt>Auto ride</dt><dd class="k">F</dd></div>
           <div class="k-only"><dt>Camera, time</dt><dd class="k">C and T</dd></div>
-          <div><dt>Look around</dt><dd class="k">Drag the scene</dd><dd class="t">Drag above the pedal corner</dd></div>
+          <div><dt>Look around</dt><dd class="k">Drag the scene</dd><dd class="t">Drag on the free side</dd></div>
           <div class="k-only"><dt>Back to road</dt><dd class="k">R</dd></div>
         </dl>
         <div class="row t-only" id="sheet-ride" hidden>

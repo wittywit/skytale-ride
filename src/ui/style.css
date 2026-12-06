@@ -226,3 +226,23 @@ body:not(.touch) .ghost { display: none; }
 /* touch: small round map top left, tappable pip */
 body.touch .map { display: block; top: calc(var(--safe-t) + 12px); left: calc(var(--safe-l) + 12px); right: auto; width: 84px; height: 84px; border-width: 3px; pointer-events: none; opacity: 0.9; }
 body.touch #pip { pointer-events: auto; cursor: pointer; }
+
+/* touch: bell and mic on the free side, opposite the riding thumb */
+.free-btns { position: absolute; bottom: calc(var(--safe-b, 0px) + 28px); display: flex; flex-direction: column; gap: 16px; }
+body.hand-right .free-btns { left: calc(var(--safe-l, 0px) + 20px); }
+body.hand-left .free-btns { right: calc(var(--safe-r, 0px) + 20px); }
+body:not(.hand-left):not(.hand-right) .free-btns { left: calc(var(--safe-l, 0px) + 20px); }
+.free-btn {
+  width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,250,240,0.55); border: 3px solid rgba(36,59,57,0.45); color: #243b39;
+  box-shadow: 0 2px 12px rgba(36,59,57,0.18); transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s;
+}
+.free-btn:active { transform: scale(0.9); }
+.free-btn svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.free-btn[hidden] { display: none; }
+#mic .mic-off { display: none; }
+#mic[data-v="muted"] .mic-on, #mic[data-v="blocked"] .mic-on { display: none; }
+#mic[data-v="muted"] .mic-off, #mic[data-v="blocked"] .mic-off { display: block; }
+#mic[data-v="live"] { background: #f2c14e; border-color: #243b39; }
+#mic[data-heard="1"]::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #5aa469; border: 2px solid #fffaf0; margin: -50px -50px 0 0; }
+#mic { position: relative; }

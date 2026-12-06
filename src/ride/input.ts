@@ -3,10 +3,10 @@ import type { Input } from './motion';
 
 export type Hand = 'left' | 'right';
 
-export type Action = 'bell' | 'view' | 'reset' | 'auto' | 'time' | 'pause' | 'map';
+export type Action = 'bell' | 'view' | 'reset' | 'auto' | 'time' | 'pause' | 'map' | 'mic';
 
 const KEY_ACTIONS: Record<string, Action> = {
-  KeyB: 'bell', KeyC: 'view', KeyR: 'reset', KeyF: 'auto', KeyT: 'time', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
+  KeyB: 'bell', KeyC: 'view', KeyR: 'reset', KeyF: 'auto', KeyT: 'time', KeyP: 'pause', Escape: 'pause', KeyM: 'map', KeyV: 'mic',
 };
 
 export function buildInput(opts: {
@@ -16,8 +16,8 @@ export function buildInput(opts: {
   onTouch(): void;
 }) {
   const keys = new Set<string>();
-  // touch: no visible controls, each finger gets a job from where it lands
-  type Finger = { role: 'steer' | 'pedal' | 'look' | 'idle'; x: number; y: number; sx: number; sy: number; at: number; tap: boolean };
+  // touch: one finger on the pedal-hand side pedals and steers; any other finger looks around
+  type Finger = { role: 'ride' | 'look' | 'idle'; x: number; y: number; sx: number; sy: number; at: number; tap: boolean };
   const fingers = new Map<number, Finger>();
   let hand: Hand = 'right', touchSteer = 0;
   let lastTap: { at: number; x: number; y: number } | null = null;
@@ -31,7 +31,6 @@ export function buildInput(opts: {
   };
   const arrow = (d: string, c: string) => `<svg class="${c}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const steerGhost = mk('steer', '<div class="ring"></div><div class="dot"></div>' + arrow('M15 5l-7 7 7 7', 'l') + arrow('M9 5l7 7-7 7', 'r'));
-  const pedalGhost = mk('pedal', '<div class="ring"></div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M6 12H3M21 12h-3"/></svg>');
   const place = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x}px, ${y}px)`; };
   const steerDot = steerGhost.querySelector('.dot') as HTMLElement;
   const has = (role: Finger['role']) => [...fingers.values()].some((f) => f.role === role);
@@ -58,7 +57,6 @@ export function buildInput(opts: {
     touchSteer = 0;
     lastTap = null;
     steerGhost.classList.remove('on');
-    pedalGhost.classList.remove('on');
   };
   addEventListener('blur', clear);
 
@@ -66,16 +64,14 @@ export function buildInput(opts: {
   const roleFor = (e: PointerEvent): Finger['role'] => {
     if (e.pointerType === 'mouse') return 'look';
     const pedalSide = (e.clientX >= innerWidth / 2) === (hand === 'right');
-    if (!pedalSide) return has('steer') ? 'idle' : 'steer';
-    return e.clientY >= innerHeight / 2 ? 'pedal' : 'look';
+    return pedalSide && !has('ride') ? 'ride' : 'look';
   };
   opts.canvas.addEventListener('pointerdown', (e) => {
     const { clientX: x, clientY: y } = e;
     fingers.set(e.pointerId, { role: roleFor(e), x, y, sx: x, sy: y, at: performance.now(), tap: e.pointerType !== 'mouse' });
     opts.canvas.setPointerCapture(e.pointerId);
     const role = fingers.get(e.pointerId)!.role;
-    if (role === 'steer') { place(steerGhost, x, y); steerDot.style.transform = ''; steerGhost.classList.add('on'); }
-    else if (role === 'pedal') { place(pedalGhost, x, y); pedalGhost.classList.add('on'); }
+    if (role === 'ride') { place(steerGhost, x, y); steerDot.style.transform = ''; steerGhost.classList.add('on'); }
     e.preventDefault();
   });
   opts.canvas.addEventListener('pointermove', (e) => {
@@ -83,7 +79,7 @@ export function buildInput(opts: {
     if (!f) return;
     if (Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > 15) f.tap = false;
     if (f.role === 'look') opts.onDrag(e.clientX - f.x, e.clientY - f.y);
-    else if (f.role === 'steer') {
+    else if (f.role === 'ride') {
       // the centre is where the thumb landed, and follows past full lock so reversing is quick
       f.x = Math.max(e.clientX - FULL_LOCK, Math.min(e.clientX + FULL_LOCK, f.x));
       const raw = (e.clientX - f.x) / FULL_LOCK;
@@ -99,8 +95,7 @@ export function buildInput(opts: {
     const f = fingers.get(e.pointerId);
     if (!f) return;
     fingers.delete(e.pointerId);
-    if (f.role === 'steer') { touchSteer = 0; steerGhost.classList.remove('on'); }
-    if (f.role === 'pedal') pedalGhost.classList.remove('on');
+    if (f.role === 'ride') { touchSteer = 0; steerGhost.classList.remove('on'); }
     // double tap anywhere rings the bell
     const now = performance.now();
     if (e.type !== 'pointerup' || !f.tap || now - f.at > 250) return;
@@ -124,7 +119,7 @@ export function buildInput(opts: {
     get dragging() { return has('look'); },
     read(): Input {
       let steer = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + touchSteer;
-      let pedal = down('KeyW', 'ArrowUp') || has('pedal') ? 1 : 0;
+      let pedal = down('KeyW', 'ArrowUp') || has('ride') ? 1 : 0;
       let brake = down('KeyS', 'ArrowDown', 'Space') ? 1 : 0;
       const gp = navigator.getGamepads?.().find((g) => g && g.mapping === 'standard');
       if (gp) {
