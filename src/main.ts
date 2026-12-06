@@ -340,6 +340,17 @@ function start() {
     stats.room = room;
   }
   coStart.addEventListener('click', () => joinRoom(roomCode(), true));
+  // tap the friend's picture-in-picture to jump back beside them
+  $('pip').addEventListener('click', () => {
+    const p = friend.pose;
+    if (!p || !coop) return;
+    const off = 0.75;
+    bike.x = p.x + Math.cos(p.heading) * off; bike.z = p.z - Math.sin(p.heading) * off;
+    bike.heading = p.heading; bike.speed = 0; bike.steer = 0;
+    chase.snap();
+    if (paused) setPaused(false);
+    toast('Back with your friend', '', 2);
+  });
   coInput.addEventListener('input', () => { coInput.value = coInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
   coJoin.addEventListener('submit', (e) => { e.preventDefault(); if (coInput.value.length === 4) joinRoom(coInput.value, false); else { coInput.focus(); toast('Room code', 'Type the 4 letters your friend sees.', 3); } });
   const roomQ = (qs.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
