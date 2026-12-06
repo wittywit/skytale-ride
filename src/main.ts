@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { monuments } from "./world/islandmarks";
 import './ui/style.css';
 import { buildChase } from './ride/camera';
+import { buildContact } from './ride/contact';
 import { buildInput, type Action, type Hand } from './ride/input';
 import { METRES_PER_UNIT, impact, makeBike, putOnRoad, step } from './ride/motion';
 import { makeRider, KTM, KTM_ROOM, KTM_SEED, cleanRoom } from './ride/mode';
@@ -19,8 +20,9 @@ import { buildStream, prepareValley } from './world/stream';
 import { heightAt, walkable } from './world/ground';
 import { buildForest, buildGrass } from './world/scatter';
 import { buildSky } from './world/sky';
-import { PLACE_NAMES, SLOTS, buildGround, buildRoad } from './world/terrain';
+import { PLACE_NAMES, SLOTS, buildGround, buildRoad, groundColor } from './world/terrain';
 import { shared, toon } from './world/toon';
+const DUST_LIGHT = new THREE.Color('#ffffff');
 import { clamp, damp, smooth } from './world/util';
 import { COATS, FRAMES, cleanName, loadLook, saveLook } from './net/look';
 import type { Look } from './net/look';
@@ -108,6 +110,8 @@ function start() {
   const look: Look = loadLook();
   let rider = makeRider(mat, look);
   scene.add(rider.root);
+  const contact = KTM ? buildContact(scene, 1.7, 0.55, 0.55) : buildContact(scene, 1.3, 0.35, 0.4);
+  const dustCol = new THREE.Color();
   function rebuildRider(): void {
     const pos = rider.root.position.clone(), ry = rider.root.rotation.y;
     scene.remove(rider.root); rider.dispose?.();
@@ -481,6 +485,8 @@ function start() {
     const y = heightAt(bike.x, bike.z) + 0.035;
     rider.root.position.set(bike.x, y, bike.z);
     rider.root.rotation.y = bike.heading;
+    groundColor(bike.x, bike.z, dustCol).lerp(DUST_LIGHT, 0.35);
+    contact.update({ x: bike.x, y: heightAt(bike.x, bike.z), z: bike.z, heading: bike.heading, slope: bike.slope, speed: bike.speed, dt: worldDt, reduced: env.reduced, dust: dustCol });
     rider.update(time, worldDt, { speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, reduced: env.reduced, night: env.night, mishap: mishap.kind ? { kind: mishap.kind, t: mishap.t } : undefined });
     chase.update(bike, dt, env.reduced, input.dragging);
     if (coop) {
