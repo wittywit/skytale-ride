@@ -10,12 +10,12 @@ import { toon } from '../world/toon';
 import type { Rider } from './rider';
 
 /** Scan is 1.0 long along X. Which end is the front is set by FRONT_SIGN (+1: +x is the front). */
-const SCALE = 1.1;
+const SCALE = 1.3;
 const FRONT_SIGN = -1;
 const GROUND = 0;
 
 const ORANGE = '#f26a1b', BLACK = '#23252a', GREY = '#4a4f57', WHITE = '#f1ede4', VISOR = '#2a3846';
-const THIGH = 0.2, SHIN = 0.2;
+const THIGH = 0.19, SHIN = 0.19;
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 let glbPromise: Promise<THREE.Group> | null = null;
@@ -50,7 +50,7 @@ export function buildKtmRider(mat: THREE.Material): Rider {
   holder.add(placeholder);
 
   const headlamp = new THREE.PointLight('#fff1c4', 0, 4.2, 1.3);
-  headlamp.position.set(0, 0.6, 0.65);
+  headlamp.position.set(0, 0.7, 0.78);
   lean.add(headlamp);
 
   let alive = true;
@@ -75,12 +75,13 @@ export function buildKtmRider(mat: THREE.Material): Rider {
   }).catch(() => { /* keep the placeholder */ });
 
   // rider
-  const HIP = new THREE.Vector3(0, 0.56, -0.17);
-  const PEG = new THREE.Vector3(0.11, 0.27, -0.02);
-  const BAR = new THREE.Vector3(0.2, 0.74, 0.27);
+  const HIP = new THREE.Vector3(0, 0.47, -0.07);
+  const PEG = new THREE.Vector3(0.14, 0.25, -0.02);
+  const BAR = new THREE.Vector3(0.22, 0.66, 0.16);
   const torso = new THREE.Group();
   torso.position.copy(HIP);
   torso.rotation.x = 0.55;
+  torso.scale.setScalar(0.82);
   lean.add(torso);
   const tb = new Builder(rng(902));
   tb.add(new THREE.CylinderGeometry(0.13, 0.145, 0.34, 10), ORANGE, 0, 0.04, { p: [0, 0.17, 0] });
@@ -105,7 +106,7 @@ export function buildKtmRider(mat: THREE.Material): Rider {
 
   const armGeo = (() => {
     const b = new Builder(rng(904));
-    b.add(new THREE.CylinderGeometry(0.052, 0.045, 1, 7), ORANGE, 0, 0.03, { p: [0, -0.5, 0] });
+    b.add(new THREE.CylinderGeometry(0.04, 0.034, 1, 7), ORANGE, 0, 0.03, { p: [0, -0.5, 0] });
     return b.build();
   })();
   const gloveGeo = (() => {
@@ -166,7 +167,7 @@ export function buildKtmRider(mat: THREE.Material): Rider {
     const buzz = st.reduced ? 0 : Math.sin(time * 58) * 0.0025 * (0.4 + clamp(st.speed / 8, 0, 1));
     holder.position.y = buzz;
 
-    tuck = damp(tuck, 0.5 + clamp(st.speed / 14, 0, 1) * 0.3, 3, dt);
+    tuck = damp(tuck, 0.38 + clamp(st.speed / 14, 0, 1) * 0.3, 3, dt);
     torso.rotation.x = tuck;
     headYaw = damp(headYaw, -st.steer * 0.35, 6, dt);
     head.rotation.x = -tuck * 0.85;
