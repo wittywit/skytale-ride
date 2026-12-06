@@ -22,7 +22,6 @@ import { buildForest, buildGrass } from './world/scatter';
 import { buildSky } from './world/sky';
 import { PLACE_NAMES, SLOTS, buildGround, buildRoad, groundColor } from './world/terrain';
 import { shared, toon } from './world/toon';
-const DUST_LIGHT = new THREE.Color('#ffffff');
 import { clamp, damp, smooth } from './world/util';
 import { COATS, FRAMES, cleanName, loadLook, saveLook } from './net/look';
 import type { Look } from './net/look';
@@ -485,7 +484,7 @@ function start() {
     const y = heightAt(bike.x, bike.z) + 0.035;
     rider.root.position.set(bike.x, y, bike.z);
     rider.root.rotation.y = bike.heading;
-    groundColor(bike.x, bike.z, dustCol).lerp(DUST_LIGHT, 0.35);
+    groundColor(bike.x, bike.z, dustCol).multiplyScalar(0.72);
     contact.update({ x: bike.x, y: heightAt(bike.x, bike.z), z: bike.z, heading: bike.heading, slope: bike.slope, speed: bike.speed, dt: worldDt, reduced: env.reduced, dust: dustCol });
     rider.update(time, worldDt, { speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, reduced: env.reduced, night: env.night, mishap: mishap.kind ? { kind: mishap.kind, t: mishap.t } : undefined });
     chase.update(bike, dt, env.reduced, input.dragging);
