@@ -10,3 +10,6 @@ BUILDLOG*.md
 DELETED-REGENERABLE.md
 CODE-INDEX.*
 .wrangler/
+
+models/
+*.mp3
