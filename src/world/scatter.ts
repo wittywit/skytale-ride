@@ -212,7 +212,7 @@ function kindList(): Kind[] {
 }
 
 export function buildForest(mat: THREE.Material, o?: ForestOpts): THREE.Group {
-  const g = forestGen(mat, o ?? { heightAt, isBlocked, half: HALF, edge: EDGE, seed: 0 });
+  const g = forestGen(mat, o ?? { heightAt, isBlocked, half: HALF, edge: EDGE, seed: 0, skip: [13] });
   for (;;) { const n = g.next(); if (n.done) return n.value; }
 }
 
