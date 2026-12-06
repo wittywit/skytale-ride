@@ -495,6 +495,7 @@ function start() {
       const m = stream.mood(stream.current);
       const t = m ? 1 : 0;
       moodK += (t - moodK) * (1 - Math.exp(-worldDt * 1.2));
+      sky.mood = moodK;
       if (m) moodTint.set(m.fog);
       if (moodK > 0.001) {
         fog.color.lerp(moodTint, moodK * 0.85);

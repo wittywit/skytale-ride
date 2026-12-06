@@ -96,6 +96,8 @@ export interface Sky {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   fogColor: THREE.Color;
+  /** 0..1 pale ghost mood (Limbo islands): washes the sky toward pale grey-white */
+  mood: number;
   setRes(w: number, h: number): void;
   /** focus: the rider, followed by shadows and clouds. horizonY: screen height (0..1) of the far ground. */
   update(env: Env, t: number, dt: number, camAz: number, focus: THREE.Vector3, horizonY: number): void;
@@ -196,6 +198,12 @@ export function buildSky(scene: THREE.Scene): Sky {
     sunI *= 1 - env.grey * 0.62;
     hemiI *= 1 + env.grey * 0.3;
     hs.lerp(tmp.copy(greyHor).multiplyScalar(1.1), env.grey * 0.6);
+    if (api.mood > 0.001) {
+      const m = api.mood, pl = 0.55 + 0.45 * env.day;
+      top.lerp(tmp.setRGB(0.80, 0.83, 0.85).multiplyScalar(pl), m * 0.9);
+      hor.lerp(tmp.setRGB(0.88, 0.89, 0.9).multiplyScalar(pl), m * 0.95);
+      sunI *= 1 - m * 0.55;
+    }
 
     uni.uTop.value.copy(top);
     uni.uHor.value.copy(hor);
@@ -267,7 +275,8 @@ export function buildSky(scene: THREE.Scene): Sky {
     clouds.instanceMatrix.needsUpdate = true;
   };
 
-  return {
+  const api: Sky = {
+    mood: 0,
     sun, hemi, fogColor,
     setRes(w, h) { uni.uRes.value.set(w, h); },
     update,
@@ -276,4 +285,5 @@ export function buildSky(scene: THREE.Scene): Sky {
       sun.dispose(); hemi.dispose();
     },
   };
+  return api;
 }
