@@ -59,6 +59,8 @@ function start() {
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog('#cfe0e6', 26, 115);
+  let moodK = 0;
+  const moodTint = new THREE.Color();
   scene.fog = fog;
   const camera = new THREE.PerspectiveCamera(54, 1, 0.08, 420);
 
@@ -488,6 +490,18 @@ function start() {
     horizon.set(forward.x, 0, forward.z).normalize().multiplyScalar(300).add(camera.position).project(camera);
     sky.update(env, time, worldDt, Math.atan2(forward.x, forward.z), rider.root.position, clamp(horizon.y * 0.5 + 0.5, 0, 0.95));
     fog.color.copy(sky.fogColor);
+    {
+      // pale mood islands pull the fog in and tint it; eased so crossing a bridge fades
+      const m = stream.mood(stream.current);
+      const t = m ? 1 : 0;
+      moodK += (t - moodK) * (1 - Math.exp(-worldDt * 1.2));
+      if (m) moodTint.set(m.fog);
+      if (moodK > 0.001) {
+        fog.color.lerp(moodTint, moodK * 0.85);
+        fog.near = 26 + (26 * (m?.near ?? 0.12) - 26) * moodK;
+        fog.far = 115 + (115 * (m?.far ?? 0.5) - 115) * moodK;
+      } else { fog.near = 26; fog.far = 115; }
+    }
 
     for (const p of places) {
       const s = SLOTS[p.id];

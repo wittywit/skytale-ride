@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { LandmarkId } from '../types';
 import { clamp, lerp, noise2, smooth } from './util';
+import { roadColor } from './roadstyle';
 
 /** Half size of the square terrain mesh. */
 export const HALF = 180;
@@ -248,7 +249,6 @@ export function buildGround(mat: THREE.Material): THREE.Group {
 export function buildRoad(mat: THREE.Material): THREE.Group {
   const group = new THREE.Group();
   const across = [-1, -0.62, -0.18, 0.18, 0.62, 1];
-  const shade = ['#cbb58c', '#e0caa0', '#b9b37a', '#e0caa0', '#cbb58c'].map((c) => new THREE.Color(c));
   const CHUNK = 60;
   for (let s = 0; s < ROAD_N; s += CHUNK) {
     const pos: number[] = [], cols: number[] = [];
@@ -261,10 +261,10 @@ export function buildRoad(mat: THREE.Material): THREE.Group {
     for (let i = s; i < s + CHUNK; i++) {
       for (let k = 0; k < across.length - 1; k++) {
         const a = at(i, across[k]), b = at(i, across[k + 1]), c = at(i + 1, across[k]), d = at(i + 1, across[k + 1]);
-        const j = 0.95 + noise2(i * 0.7, k * 5.3) * 0.1;
+        const rc = roadColor('dirt', i, k);
         // wind so the faces point up
         pos.push(...a, ...c, ...b, ...b, ...c, ...d);
-        for (let v = 0; v < 6; v++) cols.push(shade[k].r * j, shade[k].g * j, shade[k].b * j);
+        for (let v = 0; v < 6; v++) cols.push(rc.r, rc.g, rc.b);
       }
     }
     const g = new THREE.BufferGeometry();

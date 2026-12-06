@@ -45,6 +45,7 @@ const SPECS: Record<Kind, Spec> = {
 };
 
 const BY_BIOME: Record<string, Kind[]> = {
+  limbo: ['deer', 'wolf', 'elk'],
   valley: ['cow', 'horse', 'deer', 'goat', 'rabbit', 'chowchow'],
   meadow: ['cow', 'horse', 'deer', 'rabbit', 'goat', 'chowchow'],
   autumn: ['deer', 'elk', 'bison', 'fox', 'horse'],

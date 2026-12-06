@@ -8,6 +8,8 @@ import { SEA } from './ground';
 import type { Island, Path } from './ground';
 import { landmarkMesh } from './islandmarks';
 import { forestGen } from './scatter';
+import { roadColor } from './roadstyle';
+import type { RoadStyle } from './roadstyle';
 import { clamp, lerp, noise2, rng, smooth } from './util';
 
 const ROAD_W = 0.95;
@@ -17,17 +19,35 @@ export interface Biome {
   name: string;
   a: string; b: string; c: string; meadow: string; bank: string; bed: string;
   density: number;
+  road: RoadStyle;
+  /** fog tint, near and far multipliers (mood islands) */
+  mood?: { fog: string; near: number; far: number };
   /** forest kind seeds to leave out */
   skip: number[];
 }
 
 const BIOMES: Biome[] = [
-  { name: 'meadow', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [] },
-  { name: 'autumn', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9] },
-  { name: 'pine', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7] },
-  { name: 'dry', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12] },
-  { name: 'lush', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1] },
+  { name: 'meadow', road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [] },
+  { name: 'autumn', road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9] },
+  { name: 'pine', road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7] },
+  { name: 'dry', road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12] },
+  { name: 'lush', road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1] },
 ];
+
+/** pale ghostly mood island: grey-white ground, thick fog, bare trees */
+const LIMBO: Biome = {
+  name: 'limbo', road: 'pale', a: '#cfd2d4', b: '#dcdfe0', c: '#bfc3c6', meadow: '#d6d9da', bank: '#e2e4e4', bed: '#aab0b4',
+  density: 0.7, mood: { fog: '#dfe3e6', near: 0.12, far: 0.5 }, skip: [1, 2, 3, 4, 6, 7, 9, 12],
+};
+
+function pickBiome(seed: number, index: number, pick: number): Biome {
+  // limbo shows up on roughly one island in five, from the seed only so both riders agree
+  const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('theme') : null;
+  if (forced === 'limbo') return LIMBO;
+  if (forced) { const f = BIOMES.find((b) => b.name === forced); if (f) return f; }
+  if (index > 0 && rng(seed * 31 + index * 977 + 5)() < 0.2) return LIMBO;
+  return BIOMES[Math.floor(pick * BIOMES.length)];
+}
 
 export interface IslandPlan {
   index: number;
@@ -77,7 +97,7 @@ function pointGrid(pts: { x: number; z: number }[], cell = 6) {
 export function planIsland(seed: number, index: number, entry: { x: number; z: number; dx: number; dz: number }): IslandPlan {
   const r = rng(seed * 7919 + index * 104729 + 13);
   const R = 62 + r() * 24;
-  const biome = BIOMES[Math.floor(r() * BIOMES.length)];
+  const biome = pickBiome(seed, index, r());
   const s1 = r() * 100, s2 = r() * 100;
   const wobble = (a: number) => 1 + (noise2(Math.cos(a) * 1.6 + s1, Math.sin(a) * 1.6 - s1) - 0.5) * 0.1;
 
@@ -194,7 +214,6 @@ export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: numb
   // road ribbon
   const pts = plan.local;
   const across = [-1, -0.62, -0.18, 0.18, 0.62, 1];
-  const shade = ['#cbb58c', '#e0caa0', '#b9b37a', '#e0caa0', '#cbb58c'].map((c) => new THREE.Color(c));
   const CHUNK = 60;
   for (let s = 0; s < pts.length - 1; s += CHUNK) {
     const pos: number[] = [], cols: number[] = [];
@@ -211,9 +230,9 @@ export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: numb
     for (let i = s; i < Math.min(s + CHUNK, pts.length - 1); i++) {
       for (let k = 0; k < across.length - 1; k++) {
         const a = at(i, across[k]), b = at(i, across[k + 1]), c = at(i + 1, across[k]), d = at(i + 1, across[k + 1]);
-        const j = 0.95 + noise2(i * 0.7, k * 5.3) * 0.1;
+        const rc = roadColor(biome.road, i, k);
         pos.push(...a, ...c, ...b, ...b, ...c, ...d);
-        for (let v = 0; v < 6; v++) cols.push(shade[k].r * j, shade[k].g * j, shade[k].b * j);
+        for (let v = 0; v < 6; v++) cols.push(rc.r, rc.g, rc.b);
       }
     }
     const g = new THREE.BufferGeometry();
