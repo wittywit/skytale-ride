@@ -13,8 +13,9 @@ const BB = new THREE.Vector3(0, 0.165, -0.03);
 const REAR_Z = -0.25, FRONT_Z = 0.27;
 const HEAD = new THREE.Vector3(0, 0.33, 0.185);
 
-const COAT = '#2f7f7a', SKIN = '#f2c9a5', BOOT = '#5a3d2b', CAP = '#d9694f', CREAM = '#efe4cf';
-const FRAME = '#d9694f', TYRE = '#33302c', METAL = '#cfc8ba', LEATHER = '#6b4a33';
+let COAT = '#2f7f7a', CAP = '#d9694f', FRAME = '#d9694f';
+const SKIN = '#f2c9a5', BOOT = '#5a3d2b', CREAM = '#efe4cf';
+const TYRE = '#33302c', METAL = '#cfc8ba', LEATHER = '#6b4a33';
 
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -30,10 +31,11 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export interface Rider {
   root: THREE.Group;
   /** dist = distance rolled this frame; pedalling = whether the legs drive the cranks. */
-  update(t: number, dt: number, s: { speed: number; steer: number; slope: number; pedalling: boolean; reduced: boolean; night: number }): void;
+  update(t: number, dt: number, s: { speed: number; steer: number; slope: number; pedalling: boolean; reduced: boolean; night: number; mishap?: { kind: number; t: number } }): void;
 }
 
-export function buildRider(mat: THREE.Material): Rider {
+export function buildRider(mat: THREE.Material, look?: { coat: string; cap: string; frame: string }): Rider {
+  COAT = look?.coat ?? '#2f7f7a'; CAP = look?.cap ?? '#d9694f'; FRAME = look?.frame ?? '#d9694f';
   const mesh = (b: Builder) => {
     const m = new THREE.Mesh(b.build(), mat);
     m.castShadow = true;
@@ -222,6 +224,19 @@ export function buildRider(mat: THREE.Material): Rider {
     pitchAngle = damp(pitchAngle, -Math.atan(st.slope), 10, dt);
     steer.rotation.y = steerAngle;
     lean.rotation.z = leanAngle;
+    // mishap: kind 1 stagger, 2 topple, 3 thrown off. t runs 0..1 and the pose returns to upright at 1
+    const m = st.mishap;
+    if (m && m.kind > 0) {
+      const env = Math.sin(Math.min(m.t, 1) * Math.PI);
+      const hold = Math.min(1, env * 2.2);
+      if (m.kind === 1) {
+        lean.rotation.z += Math.sin(m.t * 22) * 0.22 * env;
+        steer.rotation.y += Math.sin(m.t * 17) * 0.35 * env;
+      } else {
+        lean.rotation.z += hold * (m.kind === 2 ? 1.2 : 1.5);
+        lean.position.y = hold * (m.kind === 2 ? 0.1 : 0.2);
+      }
+    } else lean.position.y = 0;
     pitch.rotation.x = pitchAngle;
 
     const bob = st.pedalling && !st.reduced ? Math.sin(phase * 2) * 0.006 * clamp(st.speed / 3, 0, 1) : 0;

@@ -14,14 +14,18 @@ export const ROAD_HALF = 0.95;
 const STEP = 1.5;
 const N = Math.round((HALF * 2) / STEP);
 
+/** Sea surface height. Shared with sea.ts and ground.ts. */
+export const SEA = -5;
+
 export interface Lake { x: number; z: number; r: number; level: number }
 
 function natural(x: number, z: number): number {
   const big = (noise2(x * 0.018 + 11, z * 0.018 + 4) - 0.5) * 8;
   const mid = (noise2(x * 0.047 - 3, z * 0.047 + 9) - 0.5) * 2.4;
   const small = (noise2(x * 0.13, z * 0.13) - 0.5) * 0.45;
-  const rim = smooth(138, 182, Math.hypot(x, z)) * (14 + noise2(x * 0.05, z * 0.05) * 12);
-  return big + mid + small + rim;
+  // the valley ends in a shore: land sinks below SEA between r 120 and 168
+  const rim = smooth(120, 168, Math.hypot(x, z)) * (14 + noise2(x * 0.05, z * 0.05) * 8);
+  return big + mid + small - rim;
 }
 
 /* ------------------------------------------------------------------ road */
@@ -175,6 +179,7 @@ export function heightAt(x: number, z: number): number {
 
 /** True where grass, trees and props must not go. */
 export function isBlocked(x: number, z: number, margin = 0): boolean {
+  if (heightAt(x, z) < SEA + 1.1 + margin) return true;
   if (nearRoad(x, z).d < ROAD_HALF + 0.25 + margin) return true;
   for (const l of LAKES) if (Math.hypot(x - l.x, z - l.z) < l.r * 1.04 + margin) return true;
   for (const s of Object.values(SLOTS)) if (Math.hypot(x - s.x, z - s.z) < s.foot * 0.75 + margin) return true;
@@ -191,7 +196,7 @@ export function groundColor(x: number, z: number, out: THREE.Color): THREE.Color
   const n = noise2(x * 0.16, z * 0.16), m = noise2(x * 0.035 + 20, z * 0.035 - 8);
   out.copy(grassA).lerp(grassB, smooth(0.35, 0.75, n)).lerp(grassC, smooth(0.55, 0.85, noise2(x * 0.5, z * 0.5)) * 0.7);
   out.lerp(meadow, smooth(0.55, 0.8, m) * 0.7);
-  out.lerp(crag, smooth(150, 172, Math.hypot(x, z)));
+  out.lerp(bank, smooth(126, 140, Math.hypot(x, z)) * 0.8).lerp(bed, smooth(146, 160, Math.hypot(x, z)));
   for (const l of LAKES) {
     const d = Math.hypot(x - l.x, z - l.z);
     if (d < l.r * 1.14) out.copy(d < l.r * 0.82 ? bed : bank);

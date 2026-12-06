@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#d0e9f2" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="description" content="Ride a bicycle through a small hand made valley." />
     <title>Skytale Ride</title>
@@ -45,10 +46,28 @@
       </button>
     </div>
 
+    <div id="pip" hidden><span id="pip-name"></span></div>
     <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="card">
         <h1 id="sheet-title">Skytale Ride</h1>
         <p id="sheet-lead">A slow loop through the Keeper's valley. Find all six places.</p>
+        <section class="look" aria-label="Your rider">
+          <label class="fld"><span>Your name</span><input id="look-name" maxlength="14" autocomplete="off" spellcheck="false" /></label>
+          <div class="sw" data-k="coat"><span>Jacket</span><div></div></div>
+          <div class="sw" data-k="cap"><span>Cap</span><div></div></div>
+          <div class="sw" data-k="frame"><span>Cycle</span><div></div></div>
+          <div class="together">
+            <button id="co-start" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 1.7 6 5.5"/></svg>
+              Ride together
+            </button>
+            <p id="co-status" hidden></p>
+            <button id="co-copy" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              Copy invite link
+            </button>
+          </div>
+        </section>
         <button id="go" class="go k-only" disabled>Building the valley</button>
         <div class="hands t-only">
           <p id="hands-label">Building the valley</p>
@@ -74,6 +93,7 @@
           <button data-act="reset">Back to the road</button>
           <button data-act="sound" id="btn-sound" aria-pressed="true">Sound on</button>
         </div>
+        <p class="credit">Bell sound by <a href="https://pixabay.com/users/irhouen-40320452/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=173588" target="_blank" rel="noopener">Mary S.</a> from <a href="https://pixabay.com/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=173588" target="_blank" rel="noopener">Pixabay</a></p>
       </div>
     </div>
 

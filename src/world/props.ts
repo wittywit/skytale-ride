@@ -319,8 +319,10 @@ function balloon(mat: THREE.Material, group: THREE.Group): THREE.Group {
   return g;
 }
 
-/** Two rings of hills outside the valley. They ignore fog and take a haze tint instead. */
+/** Two rings of hills far across the sea, centred on the rider. They ignore fog and take a haze tint instead. */
 function mountains(group: THREE.Group) {
+  const far = new THREE.Group();
+  group.add(far);
   const rings = [
     { r: 235, h: 34, seed: 1, mix: 0.45, color: '#5f8a78' },
     { r: 285, h: 62, seed: 2, mix: 0.68, color: '#5b7898' },
@@ -342,10 +344,11 @@ function mountains(group: THREE.Group) {
     const mat = new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
-    group.add(mesh);
+    far.add(mesh);
     return { mat, base: new THREE.Color(c.color), mix: c.mix };
   });
-  return (fog: THREE.Color, night: number) => {
+  return (fog: THREE.Color, night: number, at: THREE.Vector3) => {
+    far.position.set(at.x, 0, at.z);
     for (const r of rings) r.mat.color.copy(r.base).multiplyScalar(1 - night * 0.5).lerp(fog, r.mix);
   };
 }
@@ -428,7 +431,7 @@ export function buildProps(mat: THREE.Material): Props {
       const ba = t * 0.012 * calm + 1.1;
       air.position.set(Math.cos(ba) * 68, 19 + Math.sin(t * 0.17) * 1.5, Math.sin(ba) * 68);
       air.rotation.y = t * 0.05 * calm;
-      hills(fog, env.night);
+      hills(fog, env.night, rider);
     },
   };
 }

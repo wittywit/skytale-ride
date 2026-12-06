@@ -2,21 +2,30 @@ import * as THREE from 'three';
 import './ui/style.css';
 import { buildChase } from './ride/camera';
 import { buildInput, type Action, type Hand } from './ride/input';
-import { METRES_PER_UNIT, makeBike, putOnRoad, step } from './ride/motion';
+import { METRES_PER_UNIT, impact, makeBike, putOnRoad, step } from './ride/motion';
 import { buildRider } from './ride/rider';
 import type { LandmarkId } from './types';
 import { buildMap } from './ui/map';
 import { addCircle } from './world/colliders';
 import { makeEnv } from './world/env';
 import { buildFx } from './world/fx';
+import { buildAnimals } from './world/animals';
 import { buildKeeper } from './world/keeper';
 import { buildLandmarks } from './world/landmarks';
 import { buildProps } from './world/props';
+import { buildSea } from './world/sea';
+import { buildStream, prepareValley } from './world/stream';
+import { heightAt, walkable } from './world/ground';
 import { buildForest, buildGrass } from './world/scatter';
 import { buildSky } from './world/sky';
-import { PLACE_NAMES, SLOTS, buildGround, buildRoad, heightAt } from './world/terrain';
+import { PLACE_NAMES, SLOTS, buildGround, buildRoad } from './world/terrain';
 import { shared, toon } from './world/toon';
 import { clamp, damp, smooth } from './world/util';
+import { COATS, FRAMES, cleanName, loadLook, saveLook } from './net/look';
+import type { Look } from './net/look';
+import { buildCoop, roomCode } from './net/coop';
+import type { Coop } from './net/coop';
+import { buildFriend } from './net/friend';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -63,11 +72,17 @@ function start() {
   const mat = toon();
   scene.add(buildGround(toon({ sway: false })));
   scene.add(buildRoad(toon({ sway: false })));
+  prepareValley();
   scene.add(buildForest(mat));
   const grass = buildGrass();
   scene.add(grass.group);
   const props = buildProps(mat);
   scene.add(props.group);
+  const sea = buildSea();
+  scene.add(sea.mesh);
+  const qs = new URLSearchParams(location.search);
+  const seed = parseInt(qs.get('seed') ?? '', 10) || 7;
+  const stream = buildStream(scene, mat, seed);
 
   const landmarks = buildLandmarks(mat);
   const keeper = buildKeeper(mat);
@@ -79,13 +94,28 @@ function start() {
     addCircle(s.x, s.z, p.id === 'tree' ? 0.32 : p.id === 'keeper' ? 0.16 : s.foot * 0.45);
   }
 
+  const animals = buildAnimals(scene, seed);
+  animals.setBiomeLookup((k) => stream.biome(k));
   const fx = buildFx();
   scene.add(fx.mesh);
   const sky = buildSky(scene);
-  const rider = buildRider(mat);
+  const look: Look = loadLook();
+  let rider = buildRider(mat, look);
   scene.add(rider.root);
+  function rebuildRider(): void {
+    const pos = rider.root.position.clone(), ry = rider.root.rotation.y;
+    scene.remove(rider.root);
+    rider.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); });
+    rider = buildRider(mat, look);
+    rider.root.position.copy(pos); rider.root.rotation.y = ry;
+    scene.add(rider.root);
+  }
+  const friend = buildFriend(scene, mat, renderer, canvas);
+  let coop: Coop | null = null;
+  let friendGone = 0;
 
   const bike = makeBike();
+  const mishap = { kind: 0, t: 0, dur: 1, rest: 0 };
   const chase = buildChase(camera);
   const map = buildMap($<HTMLCanvasElement>('map'));
   const found = new Set<LandmarkId>();
@@ -94,8 +124,28 @@ function start() {
   /* ---------------------------------------------------------------- sound */
   let audio: AudioContext | null = null;
   let sound = true;
+  let bellBuf: AudioBuffer | null = null, bellLoading = false;
+  function loadBell() {
+    if (!audio || bellBuf || bellLoading) return;
+    bellLoading = true;
+    fetch(`${import.meta.env.BASE_URL}audio/bell.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((a) => audio!.decodeAudioData(a))
+      .then((b) => { bellBuf = b; })
+      .catch(() => { bellLoading = false; });
+  }
   function ding() {
     if (!sound || !audio) return;
+    if (bellBuf) {
+      const src = audio.createBufferSource(), g = audio.createGain();
+      src.buffer = bellBuf;
+      src.playbackRate.value = 0.97 + Math.random() * 0.06;
+      g.gain.value = 0.9;
+      src.connect(g).connect(audio.destination);
+      src.start();
+      return;
+    }
+    loadBell();
     const now = audio.currentTime;
     for (const at of [0, 0.16]) {
       for (const [freq, gain] of [[1975, 0.16], [2637, 0.07], [3950, 0.03]]) {
@@ -141,8 +191,18 @@ function start() {
 
   const distanceText = () => (bike.distance < 1000 ? `${Math.round(bike.distance)} m` : `${(bike.distance / 1000).toFixed(1)} km`);
 
-  let hourIndex = 1, hourTarget = HOURS[1].hour;
+  // Time of day follows the device clock. T cycles fixed times, then returns to the clock.
+  // ?time=22 starts at a fixed hour for testing.
+  const clockHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+  const forced = parseFloat(new URLSearchParams(location.search).get('time') ?? '');
+  let hourIndex = -1, hourTarget = Number.isFinite(forced) ? forced : clockHour();
+  const followClock = !Number.isFinite(forced);
+  let onClock = followClock;
   env.hour = hourTarget;
+
+  // Wind: calm and gentle most days, a windy day now and then (decided per visit).
+  const windyDay = Math.random() < 0.28;
+  const windPhase = Math.random() * 100;
 
   function onAction(a: Action | 'sound') {
     if (!started) return;
@@ -164,6 +224,7 @@ function start() {
       stats.bells++;
       ding();
       props.bell(rider.root.position);
+      coop?.bell();
       for (const p of places) {
         const s = SLOTS[p.id];
         if (Math.hypot(s.x - bike.x, s.z - bike.z) < 9) p.poke(env, fx);
@@ -174,9 +235,17 @@ function start() {
       for (const el of document.querySelectorAll('[data-act="auto"]')) el.setAttribute('aria-pressed', String(bike.auto));
       toast(bike.auto ? 'Auto ride on' : 'Auto ride off', bike.auto ? document.body.classList.contains('touch') ? 'The bike follows the road.' : 'The bike follows the road. Brake to slow down.' : '');
     } else if (a === 'time') {
-      hourIndex = (hourIndex + 1) % HOURS.length;
-      hourTarget = HOURS[hourIndex].hour;
-      toast(HOURS[hourIndex].name);
+      hourIndex++;
+      if (hourIndex >= HOURS.length) {
+        hourIndex = -1;
+        onClock = true;
+        hourTarget = clockHour();
+        toast('Live time', 'Following your clock.');
+      } else {
+        onClock = false;
+        hourTarget = HOURS[hourIndex].hour;
+        toast(HOURS[hourIndex].name);
+      }
     } else if (a === 'map') document.querySelector('.map')!.classList.toggle('off');
   }
 
@@ -204,6 +273,7 @@ function start() {
   const handButtons = document.querySelectorAll<HTMLButtonElement>('[data-hand]');
   function begin(chosen?: Hand) {
     audio ??= new AudioContext();
+    loadBell();
     void audio.resume();
     const first = !started;
     const changed = chosen !== undefined && chosen !== hand;
@@ -217,6 +287,49 @@ function start() {
     } else if (first) toast('Follow the road', 'Or leave it and cross the fields.');
   }
   go.addEventListener('click', () => begin());
+
+  // look picker
+  const nameIn = $<HTMLInputElement>('look-name');
+  nameIn.value = look.name === 'Rider' ? '' : look.name;
+  nameIn.placeholder = 'Rider';
+  nameIn.addEventListener('input', () => { look.name = cleanName(nameIn.value); saveLook(look); coop?.setLook(look); });
+  const rows: Record<'coat' | 'cap' | 'frame', string[]> = { coat: COATS, cap: COATS, frame: FRAMES };
+  for (const k of ['coat', 'cap', 'frame'] as const) {
+    const box = document.querySelector<HTMLElement>(`.sw[data-k="${k}"] > div`)!;
+    for (const c of rows[k]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', `${k} ${c}`);
+      b.setAttribute('aria-pressed', String(look[k] === c));
+      b.addEventListener('click', () => {
+        look[k] = c; saveLook(look); rebuildRider(); coop?.setLook(look);
+        for (const o of box.children) o.setAttribute('aria-pressed', String(o === b));
+      });
+      box.appendChild(b);
+    }
+  }
+
+  // ride together
+  const coStart = $<HTMLButtonElement>('co-start'), coStatus = $('co-status'), coCopy = $<HTMLButtonElement>('co-copy');
+  function joinRoom(room: string, host: boolean): void {
+    if (coop) return;
+    coop = buildCoop(room, look, seed, host, {
+      onFriend: (f) => { friendGone = 0; friend.show(f.look); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
+      onBell: () => { ding(); const p = friend.pose; if (p) props.bell(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1, p.z)); },
+      onLeave: () => { friendGone = 5; toast('Your friend left', 'Keep riding.', 3); },
+    });
+    // ride side by side: host takes the left lane, guest the right, so the two bikes never overlap at the start
+    if (bike.distance < 1) { const off = (host ? -1 : 1) * 0.75; bike.x += Math.cos(bike.heading) * off; bike.z -= Math.sin(bike.heading) * off; }
+    coStart.hidden = true; coStatus.hidden = false; coCopy.hidden = !host;
+    coStatus.textContent = host ? `Room ${room}. Waiting for a friend to open the invite link.` : `Joining room ${room}`;
+    coCopy.onclick = () => {
+      const url = `${location.origin}${location.pathname}?room=${room}&seed=${seed}`;
+      void navigator.clipboard?.writeText(url);
+      coCopy.lastChild!.textContent = ' Link copied';
+    };
+    stats.room = room;
+  }
+  coStart.addEventListener('click', () => joinRoom(roomCode(), true));
+  const roomQ = (qs.get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   for (const b of handButtons) b.addEventListener('click', () => begin(b.dataset.hand as Hand));
 
   document.addEventListener('visibilitychange', () => {
@@ -237,8 +350,18 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const stats = { x: bike.x, z: bike.z, speed: 0, heading: bike.heading, fps: 0, found: 0, bells: 0 };
+  const stats: Record<string, unknown> & { x: number; z: number; speed: number; heading: number; fps: number; found: number; bells: number; island: number; seed: number; biome: string } = { x: bike.x, z: bike.z, speed: 0, heading: bike.heading, fps: 0, found: 0, bells: 0, island: 0, seed, biome: 'valley' };
+  (window as unknown as { __stream: typeof stream }).__stream = stream;
+  const goIsland = parseInt(qs.get('island') ?? '', 10);
+  if (goIsland >= 1) {
+    stream.ensure(goIsland);
+    const s = stream.startOn(goIsland);
+    if (s) { bike.x = s.x; bike.z = s.z; bike.heading = s.heading; }
+  }
   (window as unknown as { __ride: typeof stats }).__ride = stats;
+  if (roomQ.length === 4) joinRoom(roomQ, false); // after stats exists
+  (window as unknown as { __animals: typeof animals }).__animals = animals;
+  (window as unknown as { __mishap: unknown }).__mishap = { m: mishap, impact };
 
   let last = performance.now(), time = 0, frames = 0, fpsAt = last, slow = 0, hudAt = 0;
   const horizon = new THREE.Vector3(), forward = new THREE.Vector3();
@@ -252,7 +375,24 @@ function start() {
     time += worldDt;
 
     env.reduced = reducedQuery.matches;
-    env.hour = damp(env.hour, hourTarget, 1.4, dt);
+    if (onClock) hourTarget = clockHour();
+    {
+      // ease the shortest way round the clock, keep the hour inside 0..24
+      let d = hourTarget - env.hour;
+      d -= 24 * Math.round(d / 24);
+      env.hour = (env.hour + d * (1 - Math.exp(-1.4 * dt)) + 24) % 24;
+    }
+    {
+      // slow gusts: wind strength and direction drift on their own clocks
+      const w = time * 0.05 + windPhase;
+      const gust = 0.5 + 0.5 * Math.sin(w * 1.7) * Math.sin(w * 0.63 + 1.3);
+      const base = windyDay ? 0.65 : 0.16;
+      const swing = windyDay ? 0.4 : 0.1;
+      env.windStr = base + swing * gust;
+      const dir = 0.6 + Math.sin(w * 0.4) * 0.9;
+      env.windX = Math.cos(dir); env.windZ = Math.sin(dir);
+      env.windKmh = 6 + env.windStr * 38;
+    }
     env.day = smooth(5.5, 7.8, env.hour) * (1 - smooth(18, 20, env.hour));
     env.night = 1 - smooth(5, 6.6, env.hour) * (1 - smooth(18.6, 21, env.hour));
     shared.uTime.value = time;
@@ -260,13 +400,45 @@ function start() {
     shared.uWindStr.value = env.windStr * (env.reduced ? 0.3 : 1);
 
     const reading = input.read();
-    if (live) step(bike, reading, dt);
+    if (live) {
+      if (mishap.kind > 0) {
+        mishap.t += dt / mishap.dur;
+        bike.speed = 0;
+        if (mishap.t >= 1) {
+          mishap.kind = 0; mishap.rest = 2;
+          // be on its way: step clear of what we hit and turn a little away from it
+          const dx = bike.x - impact.cx, dz = bike.z - impact.cz, d = Math.hypot(dx, dz) || 1;
+          const nx = dx / d, nz = dz / d, gap = impact.r + 1.2;
+          if (walkable(impact.cx + nx * gap, impact.cz + nz * gap)) { bike.x = impact.cx + nx * gap; bike.z = impact.cz + nz * gap; }
+          const away = Math.atan2(nx, nz);
+          let da = away - bike.heading; da = Math.atan2(Math.sin(da), Math.cos(da));
+          bike.heading += Math.max(-0.5, Math.min(0.5, da));
+        }
+      } else {
+        mishap.rest = Math.max(0, mishap.rest - dt);
+        const seen = impact.seq;
+        step(bike, reading, dt, animals.near);
+        if (impact.seq !== seen && mishap.rest <= 0 && !bike.auto) {
+          const p = impact.power;
+          mishap.kind = p > 5 ? 3 : p > 3 ? 2 : 1;
+          mishap.t = 0; mishap.dur = [0, 1.1, 1.9, 2.6][mishap.kind];
+          toast(impact.kind === 'animal' ? `I am sorry, ${impact.name}!` : 'I am sorry!', 'I will be more careful.', mishap.dur + 1.2);
+        }
+      }
+    }
 
     const y = heightAt(bike.x, bike.z) + 0.035;
     rider.root.position.set(bike.x, y, bike.z);
     rider.root.rotation.y = bike.heading;
-    rider.update(time, worldDt, { speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, reduced: env.reduced, night: env.night });
+    rider.update(time, worldDt, { speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, reduced: env.reduced, night: env.night, mishap: mishap.kind ? { kind: mishap.kind, t: mishap.t } : undefined });
     chase.update(bike, dt, env.reduced, input.dragging);
+    if (coop) {
+      coop.send({ x: bike.x, z: bike.z, heading: bike.heading, speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, island: stream.current }, now);
+      const fs = coop.friend ? coop.sample(now) : null;
+      if (friendGone > 0 && (friendGone -= dt) <= 0) friend.hide();
+      friend.update(time, worldDt, fs, env.reduced, env.night);
+      stats.friend = fs ? { x: fs.x, z: fs.z } : null;
+    }
 
     grass.update(bike.x, bike.z);
     camera.updateMatrixWorld();
@@ -292,8 +464,13 @@ function start() {
         }
       } else if (d > reach + 4) near.delete(p.id);
     }
+    sea.follow(rider.root.position.x, rider.root.position.z);
+    stream.update(bike.x, bike.z, 4, friend.pose ? [friend.pose] : []);
+    bike.exit = bike.auto && bike.distance > 1500;
+    stats.island = stream.current; stats.biome = stream.biome(stream.current);
     props.update(time, worldDt, env, rider.root.position, sky.fogColor);
     fx.update(time, worldDt, env);
+    animals.update({ x: bike.x, z: bike.z, speed: stats.speed, heading: bike.heading }, worldDt);
 
     if (toastTimer > 0 && (toastTimer -= worldDt) <= 0) $('toast').classList.remove('show');
     if (now - hudAt > 100) {
@@ -301,10 +478,11 @@ function start() {
       $('speed').textContent = String(Math.round(Math.abs(bike.speed) * METRES_PER_UNIT * 3.6));
       $('dist').textContent = distanceText();
       $('found').textContent = `${found.size} of 6`;
-      map.draw(bike.x, bike.z, bike.heading, found);
+      map.draw(bike.x, bike.z, bike.heading, found, friend.pose && coop?.friend ? [{ x: friend.pose.x, z: friend.pose.z, heading: friend.pose.heading, name: coop.friend.look.name }] : []);
     }
 
     renderer.render(scene, camera);
+    friend.renderPip();
 
     frames++;
     if (now - fpsAt >= 1000) {

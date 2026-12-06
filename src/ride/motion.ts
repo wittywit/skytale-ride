@@ -1,6 +1,7 @@
 /** Arcade bicycle physics. Units: world units and seconds. */
 import { eachNear } from '../world/colliders';
-import { EDGE, LAKES, ROAD_HALF, ROAD_N, closestRoadIndex, heightAt, nearRoad, road, roadDir } from '../world/terrain';
+import { LAKES, walkable, ROAD_HALF, ROAD_N, closestRoadIndex, heightAt, nearRoad, road, roadDir, allTracks, bridgeAt } from '../world/ground';
+import type { Path } from '../world/ground';
 import { clamp, damp } from '../world/util';
 
 export const METRES_PER_UNIT = 1.7;
@@ -19,10 +20,14 @@ export interface Bike {
   distance: number;
   pedalling: boolean;
   auto: boolean;
+  /** on a rope bridge deck */
+  onBridge: boolean;
+  /** auto-ride may leave the valley by the spur */
+  exit: boolean;
 }
 
 export function makeBike(): Bike {
-  const b: Bike = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, slope: 0, offRoad: false, distance: 0, pedalling: false, auto: false };
+  const b: Bike = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, slope: 0, offRoad: false, distance: 0, pedalling: false, auto: false, onBridge: false, exit: false };
   putOnRoad(b, 0);
   return b;
 }
@@ -36,19 +41,55 @@ export function putOnRoad(b: Bike, i = closestRoadIndex(b.x, b.z)): void {
   b.steer = 0;
 }
 
-/** Steering that follows the road in the direction the bike already faces. */
-function autoSteer(b: Bike): number {
-  let n = nearRoad(b.x, b.z);
-  if (n.i < 0) n = { d: 99, i: closestRoadIndex(b.x, b.z) };
-  const t = roadDir(n.i);
-  const way = t.x * Math.sin(b.heading) + t.z * Math.cos(b.heading) >= -0.2 ? 1 : -1;
-  const ahead = road[(n.i + way * 7 + ROAD_N) % ROAD_N];
-  let d = Math.atan2(ahead.x - b.x, ahead.z - b.z) - b.heading;
+function nearTrack(b: Bike): { p: Path; i: number; d: number } | null {
+  let best: { p: Path; i: number; d: number } | null = null, bd = Infinity;
+  for (const p of allTracks()) {
+    if (p.optional && !b.exit) continue;
+    // a spur wins at its junction: it counts as 1.5 units closer
+    const bias = p.optional ? 1.5 : 0;
+    const pts = p.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const dx = pts[i].x - b.x, dz = pts[i].z - b.z, d = Math.max(0, Math.sqrt(dx * dx + dz * dz) - bias);
+      if (d < bd) { bd = d; best = { p, i, d }; }
+    }
+  }
+  return best;
+}
+
+function steerTo(b: Bike, tx: number, tz: number): number {
+  let d = Math.atan2(tx - b.x, tz - b.z) - b.heading;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   return clamp(-d * 2.4, -1, 1);
 }
 
-export function step(b: Bike, input: Input, dt: number): void {
+/** Steering that follows the road (or an island road or bridge) in the direction the bike already faces. */
+function autoSteer(b: Bike): number {
+  const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
+  let n = nearRoad(b.x, b.z);
+  const tr = nearTrack(b);
+  if (tr && (n.i < 0 || tr.d < n.d)) {
+    const pts = tr.p.pts, last = pts.length - 1;
+    const a = pts[Math.max(0, tr.i - 1)], c = pts[Math.min(last, tr.i + 1)];
+    let tx = c.x - a.x, tz = c.z - a.z;
+    const tl = Math.hypot(tx, tz) || 1;
+    tx /= tl; tz /= tl;
+    const way = tx * fx + tz * fz >= -0.2 ? 1 : -1;
+    const k = tr.i + way * 7;
+    if (k >= 0 && k <= last) return steerTo(b, pts[k].x, pts[k].z);
+    const e = pts[k < 0 ? 0 : last], over = Math.abs(k < 0 ? k : k - last);
+    return steerTo(b, e.x + tx * way * over, e.z + tz * way * over);
+  }
+  if (n.i < 0) n = { d: 99, i: closestRoadIndex(b.x, b.z) };
+  const t = roadDir(n.i);
+  const way = t.x * fx + t.z * fz >= -0.2 ? 1 : -1;
+  const ahead = road[(n.i + way * 7 + ROAD_N) % ROAD_N];
+  return steerTo(b, ahead.x, ahead.z);
+}
+
+/** Last hard hit. `seq` increments on each one; main.ts reads it to play a mishap. */
+export const impact = { power: 0, kind: '' as 'tree' | 'animal' | '', name: '', seq: 0, cx: 0, cz: 0, r: 0 };
+
+export function step(b: Bike, input: Input, dt: number, animals: readonly { x: number; z: number; r: number; kind: string; buddy: boolean }[] = []): void {
   let { steer, pedal } = input;
   const { brake } = input;
   if (b.auto) {
@@ -61,9 +102,11 @@ export function step(b: Bike, input: Input, dt: number): void {
   b.slope = (heightAt(b.x + fx * 0.35, b.z + fz * 0.35) - heightAt(b.x - fx * 0.35, b.z - fz * 0.35)) / 0.7;
   b.offRoad = nearRoad(b.x, b.z).d > ROAD_HALF + 0.15;
 
+  b.onBridge = bridgeAt(b.x, b.z) !== null;
+  const top = b.onBridge ? 4.6 : TOP;
   const v = b.speed;
   let a = 0;
-  if (pedal > 0 && !brake) a += pedal * 3.4 * Math.max(0, 1 - Math.max(v, 0) / TOP);
+  if (pedal > 0 && !brake) a += pedal * 3.4 * Math.max(0, 1 - Math.max(v, 0) / top);
   // rolling resistance and air drag, heavier in the grass
   const drag = (0.22 + 0.028 * v * v) * (b.offRoad ? 1.8 : 1);
   a -= Math.sign(v) * drag;
@@ -77,7 +120,7 @@ export function step(b: Bike, input: Input, dt: number): void {
     next = damp(next, 0, 8, dt);
   }
   // a hill alone never rolls the bike backwards fast
-  b.speed = clamp(next, -1, 8.5);
+  b.speed = clamp(next, -1, b.onBridge ? 5.2 : 8.5);
   b.pedalling = pedal > 0.05 && !brake;
 
   const grip = clamp(Math.abs(b.speed) / 0.8, 0.3, 1);
@@ -87,7 +130,7 @@ export function step(b: Bike, input: Input, dt: number): void {
   const move = b.speed * dt;
   let x = b.x + Math.sin(b.heading) * move, z = b.z + Math.cos(b.heading) * move;
 
-  const push = (cx: number, cz: number, r: number) => {
+  const push = (cx: number, cz: number, r: number, kind: 'tree' | 'animal' | '' = '', name = '') => {
     const dx = x - cx, dz = z - cz;
     const min = r + BODY;
     const d2 = dx * dx + dz * dz;
@@ -97,16 +140,20 @@ export function step(b: Bike, input: Input, dt: number): void {
     z = cz + nz * min;
     // lose speed according to how head on the hit was
     const head = Math.abs(nx * Math.sin(b.heading) + nz * Math.cos(b.heading));
+    const power = Math.abs(b.speed) * head;
+    if (kind && power > 1.6 && Math.abs(b.speed) > 1.2) { impact.power = power; impact.kind = kind; impact.name = name; impact.cx = cx; impact.cz = cz; impact.r = r; impact.seq++; }
     b.speed *= 1 - head * head * 0.8;
   };
-  eachNear(x, z, (c) => { if (c.r > 0) push(c.x, c.z, c.r); });
+  eachNear(x, z, (c) => { if (c.r > 0) push(c.x, c.z, c.r, 'tree'); });
+  for (const a of animals) if (!a.buddy) push(a.x, a.z, a.r, 'animal', a.kind);
   for (const l of LAKES) push(l.x, l.z, l.r * 0.97);
 
-  const rad = Math.hypot(x, z);
-  if (rad > EDGE) {
-    x *= EDGE / rad;
-    z *= EDGE / rad;
-    b.speed *= 0.92;
+  if (!walkable(x, z)) {
+    // the shore: stop at the water line, slide along it if possible
+    if (walkable(x, b.z)) z = b.z;
+    else if (walkable(b.x, z)) x = b.x;
+    else { x = b.x; z = b.z; }
+    b.speed *= 0.9;
   }
 
   b.distance += Math.hypot(x - b.x, z - b.z) * METRES_PER_UNIT;

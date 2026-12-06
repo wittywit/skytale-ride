@@ -1,0 +1,260 @@
+/**
+ * One generated island in the sea. `planIsland` is cheap and synchronous (heightfield, road line,
+ * arrival and departure). `islandMeshes` is a generator that builds ground, road and trees in slices.
+ * Everything is in local coordinates; the island sits at (ox, oz) in the world.
+ */
+import * as THREE from 'three';
+import { SEA } from './ground';
+import type { Island, Path } from './ground';
+import { landmarkMesh } from './islandmarks';
+import { forestGen } from './scatter';
+import { clamp, lerp, noise2, rng, smooth } from './util';
+
+const ROAD_W = 0.95;
+const STEP = 1.8;
+
+export interface Biome {
+  name: string;
+  a: string; b: string; c: string; meadow: string; bank: string; bed: string;
+  density: number;
+  /** forest kind seeds to leave out */
+  skip: number[];
+}
+
+const BIOMES: Biome[] = [
+  { name: 'meadow', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [] },
+  { name: 'autumn', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9] },
+  { name: 'pine', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7] },
+  { name: 'dry', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12] },
+  { name: 'lush', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1] },
+];
+
+export interface IslandPlan {
+  index: number;
+  seed: number;
+  ox: number; oz: number; R: number;
+  biome: Biome;
+  island: Island;
+  /** local arrival and departure points, and the world unit direction leaving the island */
+  A: { x: number; z: number };
+  D: { x: number; z: number };
+  out: { x: number; z: number };
+  yA: number; yD: number;
+  /** road line in local coordinates, about one unit apart */
+  local: { x: number; y: number; z: number }[];
+  /** the same line in world coordinates, registered as an auto-ride track */
+  path: Path;
+}
+
+/** Cell hash over points so "how far is the road" stays cheap. */
+function pointGrid(pts: { x: number; z: number }[], cell = 6) {
+  const m = new Map<number, number[]>();
+  const key = (cx: number, cz: number) => (cx + 512) * 1024 + (cz + 512);
+  pts.forEach((p, i) => {
+    const k = key(Math.floor(p.x / cell), Math.floor(p.z / cell));
+    const l = m.get(k);
+    if (l) l.push(i); else m.set(k, [i]);
+  });
+  return (x: number, z: number): number => {
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    let best = Infinity;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const l = m.get(key(cx + i, cz + j));
+      if (!l) continue;
+      for (const n of l) {
+        const dx = pts[n].x - x, dz = pts[n].z - z, d = dx * dx + dz * dz;
+        if (d < best) best = d;
+      }
+    }
+    return Math.sqrt(best);
+  };
+}
+
+/**
+ * entry: where the incoming bridge ends (world) and the unit direction it travels.
+ * The island centre is placed so that point is the island's arrival.
+ */
+export function planIsland(seed: number, index: number, entry: { x: number; z: number; dx: number; dz: number }): IslandPlan {
+  const r = rng(seed * 7919 + index * 104729 + 13);
+  const R = 62 + r() * 24;
+  const biome = BIOMES[Math.floor(r() * BIOMES.length)];
+  const s1 = r() * 100, s2 = r() * 100;
+  const wobble = (a: number) => 1 + (noise2(Math.cos(a) * 1.6 + s1, Math.sin(a) * 1.6 - s1) - 0.5) * 0.1;
+
+  const heightLocal = (x: number, z: number): number => {
+    const d = Math.hypot(x, z);
+    const rr = d / (R * wobble(Math.atan2(z, x)));
+    const land = 1.5 + (noise2(x * 0.03 + s2, z * 0.03 - s2) - 0.5) * 3.2 + (noise2(x * 0.1 - s1, z * 0.1 + s2) - 0.5) * 1.0;
+    return lerp(land, -13, smooth(0.78, 1.02, rr));
+  };
+
+  // arrival sits at rr = 0.84 on the side the bridge comes from
+  const aAng = Math.atan2(-entry.dz, -entry.dx);
+  const Ra = 0.84 * R * wobble(aAng);
+  const A = { x: Math.cos(aAng) * Ra, z: Math.sin(aAng) * Ra };
+  const ox = entry.x - A.x, oz = entry.z - A.z;
+
+  // leave on the far side, turned up to one radian either way
+  const dAng = aAng + Math.PI + (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.7);
+  const Rd = 0.84 * R * wobble(dAng);
+  const D = { x: Math.cos(dAng) * Rd, z: Math.sin(dAng) * Rd };
+  const out = { x: Math.cos(dAng), z: Math.sin(dAng) };
+
+  // road: A, a bent midpoint, the middle, another bent midpoint, D
+  const c = { x: (r() - 0.5) * 0.3 * R, z: (r() - 0.5) * 0.3 * R };
+  const mid = (p: { x: number; z: number }, q: { x: number; z: number }) => {
+    const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2;
+    const px = -(q.z - p.z), pz = q.x - p.x, pl = Math.hypot(px, pz) || 1;
+    const j = (r() - 0.5) * 0.36 * R;
+    return { x: mx + (px / pl) * j, z: mz + (pz / pl) * j };
+  };
+  const m1 = mid(A, c), m2 = mid(c, D);
+  const curve = new THREE.CatmullRomCurve3(
+    [A, m1, c, m2, D].map((p) => new THREE.Vector3(p.x, 0, p.z)),
+    false, 'centripetal',
+  );
+  const n = Math.max(20, Math.round(curve.getLength()));
+  const local = curve.getSpacedPoints(n).map((v) => ({ x: v.x, y: heightLocal(v.x, v.z), z: v.z }));
+  const yA = heightLocal(A.x, A.z), yD = heightLocal(D.x, D.z);
+
+  const roadNear = pointGrid(local);
+  const island: Island = {
+    index, ox, oz, radius: R * 1.08,
+    heightAt: heightLocal,
+    isBlocked: (x, z, margin = 0) => heightLocal(x, z) < SEA + 1.1 + margin || roadNear(x, z) < ROAD_W + 0.5 + margin,
+  };
+  (island as Island & { roadNear?: typeof roadNear }).roadNear = roadNear;
+
+  const path: Path = { closed: false, pts: local.map((p) => ({ x: p.x + ox, y: p.y, z: p.z + oz })) };
+  return { index, seed, ox, oz, R, biome, island, A, D, out, yA, yD, local, path };
+}
+
+/* ------------------------------------------------------------------ meshes */
+
+function paletteColor(b: Biome, plan: IslandPlan, x: number, z: number, near: number, out: THREE.Color): THREE.Color {
+  const a = new THREE.Color(b.a), bb = new THREE.Color(b.b), cc = new THREE.Color(b.c);
+  const rr = Math.hypot(x, z) / plan.R;
+  const n = noise2(x * 0.16 + plan.seed, z * 0.16), m = noise2(x * 0.035 + 20, z * 0.035 - 8 + plan.index);
+  out.copy(a).lerp(bb, smooth(0.35, 0.75, n)).lerp(cc, smooth(0.55, 0.85, noise2(x * 0.5, z * 0.5)) * 0.7);
+  out.lerp(new THREE.Color(b.meadow), smooth(0.55, 0.8, m) * 0.7);
+  out.lerp(new THREE.Color(b.bank), smooth(0.72, 0.88, rr) * 0.85).lerp(new THREE.Color(b.bed), smooth(0.9, 1.02, rr));
+  if (near < ROAD_W + 0.7) out.lerp(new THREE.Color(b.bank), 0.35);
+  return out;
+}
+
+export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: number): Generator<void, THREE.Group> {
+  const group = new THREE.Group();
+  group.position.set(plan.ox, 0, plan.oz);
+  const { island, R, biome } = plan;
+  const near = (island as Island & { roadNear: (x: number, z: number) => number }).roadNear;
+
+  // ground: a grid out to just past the shore, in square tiles so off screen ground is culled
+  const reach = R * 1.12;
+  const N = Math.ceil((reach * 2) / STEP);
+  const TILE = 24;
+  const heights = new Float32Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) heights[j * (N + 1) + i] = island.heightAt(-reach + i * STEP, -reach + j * STEP);
+  yield;
+  const col = new THREE.Color();
+  for (let tz = 0; tz < N; tz += TILE) {
+    for (let tx = 0; tx < N; tx += TILE) {
+      const pos: number[] = [], cols: number[] = [];
+      for (let j = tz; j < Math.min(tz + TILE, N); j++) {
+        for (let i = tx; i < Math.min(tx + TILE, N); i++) {
+          const a = heights[j * (N + 1) + i], b = heights[j * (N + 1) + i + 1];
+          const c = heights[(j + 1) * (N + 1) + i], d = heights[(j + 1) * (N + 1) + i + 1];
+          if (Math.max(a, b, c, d) < SEA - 4) continue;
+          const x0 = -reach + i * STEP, z0 = -reach + j * STEP, x1 = x0 + STEP, z1 = z0 + STEP;
+          const tris = [
+            [x0, a, z0, x0, c, z1, x1, b, z0],
+            [x1, b, z0, x0, c, z1, x1, d, z1],
+          ];
+          for (const t of tris) {
+            pos.push(...t);
+            const cx = (t[0] + t[3] + t[6]) / 3, cz = (t[2] + t[5] + t[8]) / 3;
+            paletteColor(biome, plan, cx, cz, near(cx, cz), col);
+            const k = 0.96 + noise2(t[0] * 2.7, t[2] * 2.7 + t[3]) * 0.08;
+            for (let v = 0; v < 3; v++) cols.push(col.r * k, col.g * k, col.b * k);
+          }
+        }
+      }
+      if (!pos.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      yield;
+    }
+  }
+
+  // road ribbon
+  const pts = plan.local;
+  const across = [-1, -0.62, -0.18, 0.18, 0.62, 1];
+  const shade = ['#cbb58c', '#e0caa0', '#b9b37a', '#e0caa0', '#cbb58c'].map((c) => new THREE.Color(c));
+  const CHUNK = 60;
+  for (let s = 0; s < pts.length - 1; s += CHUNK) {
+    const pos: number[] = [], cols: number[] = [];
+    const at = (i: number, a: number): [number, number, number] => {
+      const k = Math.min(i, pts.length - 1), p = pts[k];
+      const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(pts.length - 1, k + 1)];
+      let tx = p1.x - p0.x, tz = p1.z - p0.z;
+      const tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      const w = ROAD_W * a * (1 + (noise2(i * 0.11, a * 3 + plan.index) - 0.5) * 0.16);
+      const x = p.x + tz * w, z = p.z - tx * w;
+      return [x, island.heightAt(x, z) + 0.035, z];
+    };
+    for (let i = s; i < Math.min(s + CHUNK, pts.length - 1); i++) {
+      for (let k = 0; k < across.length - 1; k++) {
+        const a = at(i, across[k]), b = at(i, across[k + 1]), c = at(i + 1, across[k]), d = at(i + 1, across[k + 1]);
+        const j = 0.95 + noise2(i * 0.7, k * 5.3) * 0.1;
+        pos.push(...a, ...c, ...b, ...b, ...c, ...d);
+        for (let v = 0; v < 6; v++) cols.push(shade[k].r * j, shade[k].g * j, shade[k].b * j);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  yield;
+
+  // trees, rocks, flowers
+  const density = clamp(((R * 0.95) / 176) ** 2 * biome.density, 0.02, 1);
+  const forest = forestGen(mat, {
+    heightAt: island.heightAt,
+    isBlocked: island.isBlocked,
+    half: R * 0.95 + 4,
+    edge: R * 0.9,
+    seed: plan.seed * 31 + plan.index + 1,
+    density,
+    ox: plan.ox, oz: plan.oz, owner,
+    skip: biome.skip,
+  });
+  for (;;) {
+    const n = forest.next();
+    if (n.done) { group.add(n.value); break; }
+    yield;
+  }
+  const marks = landmarkMesh(plan, mat, owner);
+  if (marks) group.add(marks);
+  return group;
+}
+
+/** Free what the island owns on the GPU. Shared tree geometries are kept. */
+export function disposeIslandGroup(g: THREE.Group): void {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh & { isInstancedMesh?: boolean };
+    if (m.isInstancedMesh) (m as unknown as THREE.InstancedMesh).dispose();
+    else if (m.isMesh) m.geometry.dispose();
+  });
+  g.removeFromParent();
+}

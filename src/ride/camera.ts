@@ -1,6 +1,6 @@
 /** Damped third person camera with three views. */
 import * as THREE from 'three';
-import { heightAt } from '../world/terrain';
+import { heightAt } from '../world/ground';
 import { damp } from '../world/util';
 import type { Bike } from './motion';
 
@@ -12,7 +12,7 @@ export const VIEWS = [
 
 export function buildChase(camera: THREE.PerspectiveCamera) {
   const target = new THREE.Vector3(), look = new THREE.Vector3(), cur = new THREE.Vector3();
-  let yaw = 0, first = true, view = 0, orbit = 0, tilt = 0;
+  let yaw = 0, first = true, view = 0, orbit = 0, tilt = 0, span = 0;
   return {
     get view() { return view; },
     next() { view = (view + 1) % VIEWS.length; return VIEWS[view].name; },
@@ -35,8 +35,9 @@ export function buildChase(camera: THREE.PerspectiveCamera) {
       const gy = heightAt(b.x, b.z);
       const fx = Math.sin(y), fz = Math.cos(y);
       const portrait = camera.aspect < 0.85;
-      const back = v.back * (portrait && view !== 2 ? 1.12 : 1);
-      target.set(b.x - fx * back, gy + v.up + tilt * back * 0.7, b.z - fz * back);
+      span = damp(span, b.onBridge ? 1 : 0, 2, dt);
+      const back = v.back * (portrait && view !== 2 ? 1.12 : 1) * (view === 2 ? 1 : 1 + span * 0.45);
+      target.set(b.x - fx * back, gy + v.up * (1 + span * 0.5) + tilt * back * 0.7, b.z - fz * back);
       const lookAhead = v.ahead * Math.cos(orbit);
       look.set(b.x + Math.sin(b.heading) * lookAhead, gy + v.look + (portrait ? 0.12 : 0), b.z + Math.cos(b.heading) * lookAhead);
       if (first || view === 2) cur.copy(target);

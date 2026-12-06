@@ -7,6 +7,15 @@ A slow third-person bicycle ride through a small procedural valley. Works on pho
     pnpm install
     pnpm dev
 
+## Ride together
+
+Tap the ride-together button, share the invite link, and a friend on any device joins your room (2 riders). Only the seed and rider position are sent, through a small Cloudflare Worker relay in `worker/` (Durable Object, deploy with `wrangler deploy`). The client defaults to that relay in `src/net/coop.ts`; change `DEFAULT_RELAY` to use your own. `tools/relay.mjs` is a local Node relay for testing.
+
 ## Deploy
 
 Pushing to `main` builds and publishes to GitHub Pages through `.github/workflows/deploy.yml`. In the repository, set Settings, Pages, Source to **GitHub Actions** once.
+
+## Credits
+
+- Animal models: low poly animals from ro.me ("3 Dreams of Black", Google Data Arts), Apache License 2.0, baked to JSON.
+- Bell sound: Sound Effect by Mary S. from Pixabay.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Env } from './env';
-import { heightAt } from './terrain';
+import { heightAt } from './ground';
 
 /** One shared pool of little tap particles: a single draw call, no allocation per tap. */
 export type FxKind = 'apple' | 'leaf' | 'snow' | 'drop' | 'smoke' | 'spark';

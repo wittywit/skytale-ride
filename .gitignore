@@ -8,3 +8,5 @@ CLAUDE.md
 BUILDLOG*.md
 *-PLAN.md
 DELETED-REGENERABLE.md
+CODE-INDEX.*
+.wrangler/

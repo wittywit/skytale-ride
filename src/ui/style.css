@@ -162,6 +162,7 @@ body.touch #toast { top: calc(var(--safe-t) + 60px); bottom: auto; }
   .tools button { width: 54px; height: 54px; }
   .map { top: calc(var(--safe-t) + 66px); right: var(--safe-r); left: auto; width: 100px; height: 100px; }
   .map.off { transform-origin: top right; }
+  body:not(.touch) #pip { top: calc(var(--safe-t) + 176px); }
   #toast { top: calc(var(--safe-t) + 66px); bottom: auto; }
   .card { width: min(720px, 100%); padding: 18px 24px; }
   h1 { font-size: 34px; }
@@ -175,3 +176,42 @@ body.touch #toast { top: calc(var(--safe-t) + 60px); bottom: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition-duration: 0.01s !important; }
 }
+
+/* ---- credits */
+.credit { margin: 14px 0 0; font-size: 0.95rem; color: #5b6470; text-align: center; }
+.credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* look picker and coop */
+.look { display: grid; gap: 12px; margin: 0 0 16px; }
+.fld { display: grid; gap: 6px; font: 700 17px 'Poppins', sans-serif; }
+.fld input { font: 19px 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 12px 14px; border: 2px solid #c9bda2; border-radius: 12px; background: #fffaf0; color: #243b39; }
+.sw { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; }
+.sw > span { font: 700 17px 'Poppins', sans-serif; }
+.sw > div { display: flex; gap: 10px; flex-wrap: wrap; }
+.sw button { width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 3px solid #fffaf0; box-shadow: 0 0 0 2px #c9bda2; min-height: 0; }
+.sw button[aria-pressed='true'] { box-shadow: 0 0 0 4px #243b39; }
+.together { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.together button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; font: 700 18px 'Poppins', sans-serif; border-radius: 14px; border: 2px solid #2f7f7a; background: #fffaf0; color: #1f5f5b; }
+.together svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#co-status { flex: 1 1 100%; margin: 0; font-size: 18px; color: #243b39; }
+#pip { position: fixed; right: 14px; top: 14px; width: min(30vw, 260px); aspect-ratio: 4 / 3; border: 3px solid #fffaf0; border-radius: 16px; box-shadow: 0 6px 20px rgba(36,59,57,0.28); pointer-events: none; z-index: 5; }
+#pip[hidden] { display: none; }
+body:not(.touch) #pip { top: 276px; }
+#pip span { position: absolute; left: 8px; bottom: 6px; padding: 2px 10px; border-radius: 999px; background: rgba(251,243,223,0.94); font: 700 15px 'Poppins', sans-serif; color: #243b39; }
+@media (max-height: 520px) { .sw { grid-template-columns: 70px 1fr; } .sw button { width: 32px; height: 32px; } .look { gap: 6px; } }
+
+/* touch: small friend view under the pause button */
+body.touch #pip { top: calc(var(--safe-t) + 58px); right: calc(var(--safe-r) + 12px); width: min(26vw, 150px); border-width: 2px; border-radius: 12px; }
+body.touch #pip span { font-size: 12px; padding: 1px 8px; left: 5px; bottom: 4px; }
+
+/* touch ghosts: translucent hints where the thumbs are */
+.ghost { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); color: #fffaf0; }
+.ghost.on { opacity: 1; }
+.ghost .ring { position: absolute; left: -64px; top: -64px; width: 128px; height: 128px; border-radius: 50%; border: 3px solid rgba(255,250,240,0.7); background: rgba(255,250,240,0.16); }
+.ghost .dot { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,250,240,0.6); box-shadow: 0 2px 12px rgba(36,59,57,0.25); }
+.ghost svg { position: absolute; width: 28px; height: 28px; top: -14px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.ghost svg.l { left: -104px; } .ghost svg.r { left: 76px; }
+.ghost.pedal .ring { left: -52px; top: -52px; width: 104px; height: 104px; }
+.ghost.pedal.on .ring { background: rgba(255,250,240,0.3); transform: scale(0.92); transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.ghost.pedal svg { left: -18px; top: -18px; width: 36px; height: 36px; }
+body:not(.touch) .ghost { display: none; }

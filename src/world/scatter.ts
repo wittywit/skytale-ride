@@ -4,9 +4,10 @@
  */
 import * as THREE from 'three';
 import { addCircle } from './colliders';
-import { EDGE, HALF, groundColor, heightAt, isBlocked } from './terrain';
+import { EDGE, HALF, groundColor } from './terrain';
+import { heightAt, isBlocked } from './ground';
 import { toon } from './toon';
-import { Builder, lumpy, noise2, rng, smooth } from './util';
+import { Builder, clamp as clampD, lumpy, noise2, rng, smooth } from './util';
 
 /* ------------------------------------------------------------------ models (built at the origin) */
 
@@ -75,6 +76,50 @@ function sunflowerGeo(): THREE.BufferGeometry {
   return b.build();
 }
 
+function tallGrassGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(909));
+  const sway = (_x: number, y: number) => y * 0.55;
+  for (const [x, z, h, r] of [[0, 0, 0.62, 0.1], [0.07, 0.04, 0.5, -0.18], [-0.06, 0.05, 0.56, 0.22], [0.02, -0.07, 0.44, -0.08]]) {
+    b.add(new THREE.ConeGeometry(0.03, h, 4), '#8fae5c', sway, 0.05, { p: [x, h / 2, z], r: [r, 0, r * 0.7], s: [1, 1, 0.4] });
+  }
+  return b.build();
+}
+
+function fernGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(910));
+  const sway = (_x: number, y: number) => y * 0.3;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.add(new THREE.ConeGeometry(0.05, 0.34, 4), '#5f9a54', sway, 0.06, { p: [Math.cos(a) * 0.1, 0.12, Math.sin(a) * 0.1], r: [Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1], s: [1, 1, 0.3] });
+  }
+  return b.build();
+}
+
+function logGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(911));
+  b.add(new THREE.CylinderGeometry(0.1, 0.11, 0.9, 7), '#7a5a3c', 0, 0.04, { p: [0, 0.1, 0], r: [0, 0, Math.PI / 2] });
+  b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 7), '#c9a66f', 0, 0, { p: [0.45, 0.1, 0], r: [0, 0, Math.PI / 2] });
+  b.add(new THREE.SphereGeometry(0.07, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#6c9a4a', 0, 0.03, { p: [-0.1, 0.19, 0.02], s: [1.6, 0.6, 1.2] });
+  return b.build();
+}
+
+function stumpGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(912));
+  b.add(new THREE.CylinderGeometry(0.17, 0.23, 0.3, 8), '#7a5a3c', 0, 0.03, { p: [0, 0.15, 0] });
+  b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 8), '#cfae78', 0, 0, { p: [0, 0.31, 0] });
+  return b.build();
+}
+
+function reedGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(913));
+  const sway = (_x: number, y: number) => y * 0.4;
+  for (const [x, z, h] of [[0, 0, 0.8], [0.08, 0.03, 0.65], [-0.07, 0.05, 0.72]]) {
+    b.add(new THREE.CylinderGeometry(0.008, 0.012, h, 4), '#7e9a4e', sway, 0.04, { p: [x, h / 2, z] });
+    b.add(new THREE.CylinderGeometry(0.026, 0.026, 0.12, 6), '#6b4a2c', sway, 0.03, { p: [x, h + 0.02, z] });
+  }
+  return b.build();
+}
+
 function tuftGeo(): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], sway: number[] = [], nor: number[] = [];
   const base = new THREE.Color('#c4d6b0'), tip = new THREE.Color('#ffffff');
@@ -116,9 +161,27 @@ interface Kind {
   seed: number;
 }
 
-export function buildForest(mat: THREE.Material): THREE.Group {
-  const group = new THREE.Group();
-  const kinds: Kind[] = [
+export interface ForestOpts {
+  heightAt(x: number, z: number): number;
+  isBlocked(x: number, z: number, margin: number): boolean;
+  /** half width of the square scattered over, and radius beyond which no collider is added */
+  half: number;
+  edge: number;
+  seed: number;
+  /** multiplies every kind's count */
+  density?: number;
+  /** world offset of the local origin, for colliders */
+  ox?: number;
+  oz?: number;
+  owner?: number;
+  /** kinds to skip (indices) */
+  skip?: number[];
+}
+
+let kindCache: Kind[] | null = null;
+function kindList(): Kind[] {
+  if (kindCache) return kindCache;
+  return (kindCache = [
     { geo: pineGeo(), count: 2600, scale: [0.9, 1.9], solid: 0.13, margin: 0.9, shadow: true, clump: 0.5, seed: 1 },
     { geo: roundGeo(), count: 1500, scale: [0.8, 1.6], solid: 0.13, margin: 0.8, shadow: true, clump: 0.46, seed: 2 },
     { geo: birchGeo(), count: 700, scale: [0.8, 1.4], solid: 0.08, margin: 0.6, shadow: true, clump: 0.55, seed: 3 },
@@ -126,28 +189,50 @@ export function buildForest(mat: THREE.Material): THREE.Group {
     { geo: rockGeo(), count: 800, scale: [0.6, 1.8], solid: 0.36, margin: 0.7, shadow: true, clump: 0, seed: 5 },
     { geo: mushroomGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.4, seed: 6 },
     { geo: sunflowerGeo(), count: 900, scale: [0.8, 1.2], solid: 0, margin: 0.2, shadow: false, clump: 0.66, seed: 7 },
-  ];
+    { geo: tallGrassGeo(), count: 1800, scale: [0.8, 1.4], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 8 },
+    { geo: fernGeo(), count: 700, scale: [0.8, 1.3], solid: 0, margin: 0.2, shadow: false, clump: 0.55, seed: 9 },
+    { geo: logGeo(), count: 90, scale: [0.9, 1.5], solid: 0.18, margin: 0.5, shadow: true, clump: 0, seed: 10 },
+    { geo: stumpGeo(), count: 70, scale: [0.8, 1.4], solid: 0.2, margin: 0.4, shadow: true, clump: 0, seed: 11 },
+    { geo: reedGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.7, seed: 12 },
+  ]);
+}
+
+export function buildForest(mat: THREE.Material, o?: ForestOpts): THREE.Group {
+  const g = forestGen(mat, o ?? { heightAt, isBlocked, half: HALF, edge: EDGE, seed: 0 });
+  for (;;) { const n = g.next(); if (n.done) return n.value; }
+}
+
+/** Same as buildForest but yields after each kind so a streamer can spread the work over frames. */
+export function* forestGen(mat: THREE.Material, o: ForestOpts): Generator<void, THREE.Group> {
+  const group = new THREE.Group();
+  const kinds = kindList();
+  const { half: HALF_, edge: EDGE_ } = o;
+  const ox = o.ox ?? 0, oz = o.oz ?? 0, dens = o.density ?? 1;
   const TILE = 45;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
   for (const k of kinds) {
-    const r = rng(1000 + k.seed);
+    if (o.skip?.includes(k.seed)) continue;
+    // ground cover keeps a floor so small islands still read as grassy
+    const cover = k.seed === 7 || k.seed === 8 || k.seed === 9 || k.seed === 12;
+    const count = Math.round(k.count * (cover && dens < 1 ? clampD(dens * 3.5, 0.35, 1) : dens));
+    const r = rng(1000 + k.seed + o.seed * 131);
     const tiles = new Map<string, { m: THREE.Matrix4; c: number }[]>();
     let placed = 0;
-    for (let tries = 0; placed < k.count && tries < k.count * 12; tries++) {
-      const x = (r() * 2 - 1) * (HALF - 3), z = (r() * 2 - 1) * (HALF - 3);
+    for (let tries = 0; placed < count && tries < count * 12; tries++) {
+      const x = (r() * 2 - 1) * (HALF_ - 3), z = (r() * 2 - 1) * (HALF_ - 3);
       const rad = Math.hypot(x, z);
-      if (rad > HALF - 4) continue;
-      if (k.clump && noise2(x * 0.04 + k.seed * 17, z * 0.04 - k.seed * 5) < k.clump && rad < EDGE) continue;
-      if (isBlocked(x, z, k.margin)) continue;
+      if (rad > HALF_ - 4) continue;
+      if (k.clump && noise2(x * 0.04 + k.seed * 17, z * 0.04 - k.seed * 5) < k.clump && rad < EDGE_) continue;
+      if (o.isBlocked(x, z, k.margin)) continue;
       const sc = k.scale[0] + r() * (k.scale[1] - k.scale[0]);
       e.set(0, r() * Math.PI * 2, 0);
-      m4.compose(p.set(x, heightAt(x, z) - 0.03, z), q.setFromEuler(e), s.set(sc, sc * (0.9 + r() * 0.2), sc));
-      const id = `${Math.floor((x + HALF) / TILE)},${Math.floor((z + HALF) / TILE)}`;
+      m4.compose(p.set(x, o.heightAt(x, z) - 0.03, z), q.setFromEuler(e), s.set(sc, sc * (0.9 + r() * 0.2), sc));
+      const id = `${Math.floor((x + HALF_) / TILE)},${Math.floor((z + HALF_) / TILE)}`;
       let list = tiles.get(id);
       if (!list) tiles.set(id, (list = []));
       list.push({ m: m4.clone(), c: 0.9 + r() * 0.18 });
-      if (k.solid && rad < EDGE + 4) addCircle(x, z, k.solid * sc);
+      if (k.solid && rad < EDGE_ + 4) addCircle(x + ox, z + oz, k.solid * sc, o.owner ?? 0);
       placed++;
     }
     for (const list of tiles.values()) {
@@ -161,6 +246,7 @@ export function buildForest(mat: THREE.Material): THREE.Group {
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
+    yield;
   }
   return group;
 }

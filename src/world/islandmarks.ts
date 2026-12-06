@@ -1,0 +1,219 @@
+/**
+ * Landmarks that give each island its own character: cabins, windmills, tents, barns, lighthouses,
+ * gazebos, ruins, plus a signature extra (standing stones, flower ring, flags, lanterns).
+ * Pure function of the island plan (seeded), placed off the road and above the sea, solid for the bike.
+ */
+import * as THREE from 'three';
+import { addCircle } from './colliders';
+import { SEA } from './ground';
+import type { IslandPlan } from './island';
+import { Builder, prism, rng, xf } from './util';
+import type { Xf } from './util';
+
+type Put = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, t?: Xf) => void;
+type Maker = (put: Put, R: () => number, accent: string) => number;
+
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+const cyl = (rt: number, rb: number, h: number, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const cone = (r: number, h: number, seg = 8) => new THREE.ConeGeometry(r, h, seg);
+/** gable roof with the ridge along x (prism is extruded along z, so turn it) */
+const roof = (w: number, h: number, d: number) => xf(prism(d, h, w), { r: [0, Math.PI / 2, 0] });
+const pick = <T,>(R: () => number, a: readonly T[]): T => a[Math.floor(R() * a.length)];
+
+const ACCENTS = ['#c8553a', '#3f7fb0', '#d9a23a', '#8a5fa8', '#3f9a8a', '#d4708f'];
+
+const cabin: Maker = (put, R, ac) => {
+  put(box(4.2, 2.4, 3.4), pick(R, ['#c9a06a', '#b98a58', '#d6b78a']), { p: [0, 1.2, 0] });
+  put(box(4.6, 0.25, 3.8), '#8a8a82', { p: [0, 0.12, 0] });
+  put(roof(4.9, 1.7, 4.0), ac, { p: [0, 2.4, 0] });
+  put(box(0.8, 1.5, 0.12), '#5b3b24', { p: [0.7, 0.85, 1.72] });
+  put(box(0.7, 0.7, 0.12), '#f3e2a8', { p: [-1.1, 1.4, 1.72] });
+  put(box(0.55, 1.6, 0.55), '#8d8277', { p: [1.4, 3.1, -0.7] });
+  put(cyl(0.12, 0.12, 0.3, 6), '#e8e4d8', { p: [1.4, 4.0, -0.7] });
+  return 3.4;
+};
+
+const windmill: Maker = (put, R, ac) => {
+  put(cyl(1.3, 2.1, 6.2, 8), '#efe6d2', { p: [0, 3.1, 0] });
+  put(cone(1.9, 2.2, 8), ac, { p: [0, 7.3, 0] });
+  put(box(0.8, 1.3, 0.12), '#5b3b24', { p: [0, 0.65, 2.02] });
+  const a0 = R() * Math.PI;
+  for (let i = 0; i < 4; i++) {
+    const g = box(0.7, 4.2, 0.08);
+    xf(g, { p: [0, 2.4, 0] });
+    xf(g, { r: [0, 0, a0 + (i * Math.PI) / 2] });
+    xf(g, { p: [0, 6.0, 1.35] });
+    put(g, '#f4efe4');
+  }
+  put(cyl(0.22, 0.22, 0.9, 6), '#5b3b24', { p: [0, 6.0, 1.1], r: [Math.PI / 2, 0, 0] });
+  return 2.6;
+};
+
+const tents: Maker = (put, R, ac) => {
+  put(roof(3.2, 2.2, 3.0), ac, { p: [-2.4, 0, 0] });
+  put(roof(2.8, 1.9, 2.6), pick(R, ACCENTS), { p: [2.2, 0, 1.0], r: [0, 0.5, 0] });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    put(cyl(0.2, 0.25, 0.3, 5), '#7c7a74', { p: [Math.cos(a) * 0.7, 0.15, 2.8 + Math.sin(a) * 0.7] });
+  }
+  put(cone(0.35, 0.55, 6), '#e8742a', { p: [0, 0.4, 2.8] });
+  put(cyl(0.12, 0.12, 1.4, 5), '#6b4a2f', { p: [-1.4, 0.2, 3.6], r: [0, 0, Math.PI / 2] });
+  return 4.8;
+};
+
+const barn: Maker = (put, _R, ac) => {
+  put(box(6.0, 3.0, 4.6), '#b13a2b', { p: [0, 1.5, 0] });
+  put(roof(6.6, 2.4, 5.2), '#5b4a3c', { p: [0, 3.0, 0] });
+  put(box(1.8, 2.2, 0.12), '#f3ead6', { p: [0, 1.1, 2.33] });
+  put(box(0.18, 2.4, 0.14), ac, { p: [0, 1.1, 2.4], r: [0, 0, 0.6] });
+  for (let i = 0; i < 3; i++) put(cyl(0.9, 0.95, 1.1, 8), '#d8b44e', { p: [5.0 + (i % 2) * 0.4, 0.55 + (i === 2 ? 0.9 : 0), i === 2 ? 0.4 : (i - 0.5) * 1.8] });
+  return 4.6;
+};
+
+const lighthouse: Maker = (put) => {
+  for (let i = 0; i < 4; i++) {
+    const r0 = 1.9 - i * 0.28, r1 = 1.9 - (i + 1) * 0.28;
+    put(cyl(r1, r0, 2.2, 10), i % 2 ? '#c8402f' : '#f4efe4', { p: [0, 1.1 + i * 2.2, 0] });
+  }
+  put(cyl(1.6, 1.6, 0.3, 10), '#4a4a4a', { p: [0, 9.0, 0] });
+  put(cyl(0.8, 0.8, 1.2, 8), '#ffe9a0', { p: [0, 9.8, 0] });
+  put(cone(1.1, 1.0, 8), '#c8402f', { p: [0, 10.9, 0] });
+  put(cyl(2.5, 2.7, 0.5, 10), '#8d8a84', { p: [0, 0.25, 0] });
+  return 2.8;
+};
+
+const gazebo: Maker = (put, R, ac) => {
+  put(cyl(2.4, 2.5, 0.35, 8), '#d9d2c3', { p: [0, 0.17, 0] });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    put(cyl(0.14, 0.14, 2.6, 5), '#f4efe4', { p: [Math.cos(a) * 2.0, 1.6, Math.sin(a) * 2.0] });
+  }
+  put(cone(3.0, 1.5, 6), ac, { p: [0, 3.65, 0] });
+  for (let i = 0; i < 6; i++) {
+    const a = R() * Math.PI * 2, d = 3.2 + R() * 0.8;
+    put(cone(0.38, 0.5, 5), pick(R, ['#e07aa0', '#f2c94c', '#ffffff', '#b58be0']), { p: [Math.cos(a) * d, 0.25, Math.sin(a) * d] });
+  }
+  return 3.6;
+};
+
+const ruin: Maker = (put, R) => {
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4, h = 1.8 + R() * 2.6;
+    put(cyl(0.45, 0.55, h, 6), '#b7ad98', { p: [Math.cos(a) * 2.6, h / 2, Math.sin(a) * 2.6] });
+  }
+  put(box(5.4, 0.5, 0.8), '#b7ad98', { p: [0, 3.6, 2.6], r: [0, 0, 0.04] });
+  put(box(1.6, 0.9, 1.0), '#9c927e', { p: [0.4, 0.45, -0.4], r: [0, 0.3, 0] });
+  put(cyl(0.9, 1.0, 0.8, 8), '#a39984', { p: [-1.2, 0.4, 0.8] });
+  return 3.8;
+};
+
+const well: Maker = (put, _R, ac) => {
+  put(cyl(1.0, 1.1, 0.9, 10), '#a9a190', { p: [0, 0.45, 0] });
+  put(cyl(0.8, 0.8, 0.05, 10), '#3f6f95', { p: [0, 0.85, 0] });
+  put(box(0.15, 2.0, 0.15), '#6b4a2f', { p: [-1.0, 1.4, 0] });
+  put(box(0.15, 2.0, 0.15), '#6b4a2f', { p: [1.0, 1.4, 0] });
+  put(roof(2.8, 0.9, 1.8), ac, { p: [0, 2.4, 0] });
+  return 1.8;
+};
+
+/** Signature extras: small, one per island, make each place feel different. */
+const standingStones: Maker = (put, R) => {
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2, h = 2.2 + R() * 1.6;
+    put(box(0.9, h, 0.6), '#9c9a94', { p: [Math.cos(a) * 3.4, h / 2, Math.sin(a) * 3.4], r: [0.05, a, 0.04] });
+  }
+  put(cyl(0.9, 1.0, 0.5, 8), '#b5b2aa', { p: [0, 0.25, 0] });
+  return 4.4;
+};
+const flowerRing: Maker = (put, R, ac) => {
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2, d = 2.6 + R() * 0.5;
+    put(cone(0.34, 0.5, 5), i % 2 ? ac : pick(R, ['#ffffff', '#f2c94c', '#e07aa0']), { p: [Math.cos(a) * d, 0.25, Math.sin(a) * d] });
+    put(cyl(0.05, 0.05, 0.5, 4), '#4f8a3f', { p: [Math.cos(a) * d, 0.1, Math.sin(a) * d] });
+  }
+  put(cyl(0.6, 0.7, 0.5, 8), '#b7ad98', { p: [0, 0.25, 0] });
+  return 3.6;
+};
+const flagPoles: Maker = (put, R, ac) => {
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * 2.4;
+    put(cyl(0.07, 0.09, 4.4, 5), '#d9d2c3', { p: [x, 2.2, 0] });
+    put(box(1.2, 0.7, 0.05), i === 1 ? ac : pick(R, ACCENTS), { p: [x + 0.65, 4.0, 0] });
+  }
+  return 3.6;
+};
+const lanterns: Maker = (put, _R, ac) => {
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * 2.2;
+    put(cyl(0.07, 0.09, 1.8, 5), '#3b3b3b', { p: [x, 0.9, 0] });
+    put(box(0.4, 0.4, 0.4), '#ffe9a0', { p: [x, 2.0, 0] });
+    put(cone(0.38, 0.35, 4), ac, { p: [x, 2.4, 0] });
+  }
+  return 4.0;
+};
+
+const MAIN: Record<string, Maker[]> = {
+  meadow: [cabin, windmill, gazebo, well],
+  autumn: [barn, cabin, windmill, well],
+  pine: [cabin, tents, tents, well],
+  dry: [ruin, tents, windmill, well],
+  lush: [gazebo, cabin, ruin, well],
+};
+const EXTRAS = [standingStones, flowerRing, flagPoles, lanterns];
+
+/** One merged mesh of all landmarks for an island (null if none fit). Colliders are tagged with `owner`. */
+const SC = 1.6; // buildings read small beside the forest
+
+export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: number): THREE.Mesh | null {
+  const { island, R: rad, biome } = plan;
+  const near = (island as unknown as { roadNear: (x: number, z: number) => number }).roadNear;
+  const r = rng(plan.seed * 977 + plan.index * 61 + 5);
+  const b = new Builder(rng(plan.index * 13 + 1));
+  const makers = MAIN[biome.name] ?? MAIN.meadow;
+  const accent = ACCENTS[(plan.index * 5 + plan.seed) % ACCENTS.length];
+  const first = Math.floor(r() * makers.length);
+  const want = 2 + Math.floor(r() * 3);
+  const spots: { x: number; z: number; rr: number }[] = [];
+
+  const tryPlace = (mk: Maker, shore: boolean): boolean => {
+    for (let t = 0; t < 300; t++) {
+      const a = r() * Math.PI * 2;
+      const d = shore ? rad * (0.7 + r() * 0.14) : rad * (0.1 + r() * 0.62);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = island.heightAt(x, z);
+      if (y < SEA + (shore ? 0.8 : 1.4)) continue;
+      const foot = (shore ? 4 : 6) * SC;
+      if (near(x, z) < foot + 2.5) continue;
+      if (island.isBlocked(x, z, 0)) continue;
+      if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.rr + foot + 3)) continue;
+      let flat = true;
+      for (let k = 0; k < 4 && flat; k++) {
+        if (Math.abs(island.heightAt(x + Math.cos(k * 1.57) * 3 * SC, z + Math.sin(k * 1.57) * 3 * SC) - y) > 2.2) flat = false;
+      }
+      if (!flat) continue;
+      const yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.8;
+      const put: Put = (geo, color, t2) => {
+        if (t2) xf(geo, t2);
+        xf(geo, { s: [SC, SC, SC] });
+        xf(geo, { r: [0, yaw, 0] });
+        xf(geo, { p: [x, y - 0.1, z] });
+        b.add(geo, color, 0, 0.05);
+      };
+      const rr = mk(put, r, accent) * SC;
+      addCircle(x + plan.ox, z + plan.oz, rr * 0.7, owner);
+      spots.push({ x, z, rr });
+      return true;
+    }
+    return false;
+  };
+
+  let made = 0;
+  for (let i = 0; i < want; i++) if (tryPlace(makers[(first + i) % makers.length], false)) made++;
+  if (tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
+  if (r() < 0.5 && tryPlace(lighthouse, true)) made++;
+  if (!made || b.empty) return null;
+  const mesh = new THREE.Mesh(b.build(), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
