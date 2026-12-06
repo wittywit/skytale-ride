@@ -116,7 +116,7 @@ export function planIsland(seed: number, index: number, entry: { x: number; z: n
   const s1 = r() * 100, s2 = r() * 100;
   const wobble = (a: number) => 1 + (noise2(Math.cos(a) * 1.6 + s1, Math.sin(a) * 1.6 - s1) - 0.5) * 0.1;
 
-  const heightLocal = (x: number, z: number): number => {
+  const baseLocal = (x: number, z: number): number => {
     const d = Math.hypot(x, z);
     const rr = d / (R * wobble(Math.atan2(z, x)));
     const land = 1.5 + (noise2(x * 0.03 + s2, z * 0.03 - s2) - 0.5) * 3.2 + (noise2(x * 0.1 - s1, z * 0.1 + s2) - 0.5) * 1.0;
@@ -149,10 +149,22 @@ export function planIsland(seed: number, index: number, entry: { x: number; z: n
     false, 'centripetal',
   );
   const n = Math.max(20, Math.round(curve.getLength()));
-  const local = curve.getSpacedPoints(n).map((v) => ({ x: v.x, y: heightLocal(v.x, v.z), z: v.z }));
-  const yA = heightLocal(A.x, A.z), yD = heightLocal(D.x, D.z);
+  const local = curve.getSpacedPoints(n).map((v) => ({ x: v.x, y: baseLocal(v.x, v.z), z: v.z }));
+  const yA = baseLocal(A.x, A.z), yD = baseLocal(D.x, D.z);
 
   const roadNear = pointGrid(local);
+  // ridges and gullies, faded to nothing near the road and toward the shore, so road, bridges and beaches keep their height
+  const amp = biome.city ? 0.25 : biome.mood ? 0.6 : 1;
+  const heightLocal = (x: number, z: number): number => {
+    const base = baseLocal(x, z);
+    const rr = Math.hypot(x, z) / (R * wobble(Math.atan2(z, x)));
+    if (rr > 0.78) return base;
+    const fade = smooth(ROAD_W + 4, ROAD_W + 16, roadNear(x, z)) * (1 - smooth(0.5, 0.76, rr));
+    if (fade <= 0) return base;
+    const ridge = 1 - Math.abs(noise2(x * 0.045 + s1, z * 0.045 + s2) * 2 - 1);
+    const mound = noise2(x * 0.02 - s2, z * 0.02 + s1);
+    return base + fade * amp * (ridge * ridge * 3.4 - 0.9 + (mound - 0.5) * 2.2);
+  };
   const island: Island = {
     index, ox, oz, radius: R * 1.08,
     heightAt: heightLocal,

@@ -80,7 +80,7 @@ interface Animal {
   speed: number;
   pitch: number;
   a: number; b: number;
-  side: number; lead: number;
+  side: number; lead: number; lane: number; hid: string;
   rolled: boolean;
   /** seconds a buddy has been blocked */
   stuck: number;
@@ -211,7 +211,7 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
       kind, spec: SPECS[kind], model, mesh, owner, x, z,
       heading: R() * Math.PI * 2, target: 0, homeX: hx, homeZ: hz, leash: 16 + R() * 10,
       state: 'graze', timer: 1 + R() * 6, phase: R(), speed: 0, pitch: 0, a: 0, b: 0, side: R() < 0.5 ? -1 : 1,
-      lead: -1 + R() * 3, rolled: false, stuck: 0, radius: Math.max(0.35, model.len * 0.3 * s), cool: 0, rnd: rng(Math.floor(R() * 4294967296)),
+      lead: -1 + R() * 3, lane: 3 + R() * 4, hid: `${owner}:${hx.toFixed(1)}:${hz.toFixed(1)}`, rolled: false, stuck: 0, radius: Math.max(0.35, model.len * 0.3 * s), cool: 0, rnd: rng(Math.floor(R() * 4294967296)),
     };
     a.target = a.heading;
     herds.push(a);
@@ -298,12 +298,21 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
     a.cool -= dt;
     if (db > 60) a.rolled = false;
 
-    // a buddy sees the bike pass at speed and may run along
-    if (a.state !== 'buddy' && a.spec.buddy && !a.rolled && db < 34 && bike.speed > 2.2) {
+    // a herd sees the bike pass at speed and the whole herd may run along, each in its own lane
+    if (a.state !== 'buddy' && a.spec.buddy && !a.rolled && db < 36 && bike.speed > 2.2) {
       a.rolled = true;
-      if (a.cool <= 0 && a.rnd() < 0.55) {
-        a.state = 'buddy'; a.timer = 9 + a.rnd() * 9;
-        a.side = a.rnd() < 0.5 ? -1 : 1; a.lead = -1.5 + a.rnd() * 3.5;
+      if (a.cool <= 0 && a.rnd() < 0.8) {
+        const fx = Math.sin(bike.heading), fz = Math.cos(bike.heading);
+        const mates = herds.filter((m) => m.hid === a.hid && m.state !== 'buddy' && Math.hypot(m.x - bike.x, m.z - bike.z) < 60);
+        const dur = 14 + a.rnd() * 12;
+        mates.forEach((m, i) => {
+          m.rolled = true;
+          m.state = 'buddy'; m.timer = dur + m.rnd() * 3;
+          // stay on the side of the road the animal is already on, so none cut across the rider
+          m.side = ((m.x - bike.x) * fz - (m.z - bike.z) * fx) > 0 ? 1 : -1;
+          m.lane = 3 + m.rnd() * 4;
+          m.lead = -2.5 + (i - (mates.length - 1) / 2) * 2.4 + m.rnd() * 1.6;
+        });
         return;
       }
     }
@@ -335,8 +344,9 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
       case 'buddy':
         a.timer -= dt;
         if (a.timer <= 0 || bike.speed < 1) {
-          a.state = 'run'; a.timer = 2; a.cool = 25;
+          a.state = 'run'; a.timer = 2; a.cool = 40;
           a.target = bike.heading + a.side * 1.1;
+          a.homeX = a.x; a.homeZ = a.z; // peeled off: graze here, not back across the road
         }
         break;
     }
@@ -350,7 +360,7 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
       case 'run': want = a.spec.run; turnTo(a, a.target, 1.6, dt); break;
       case 'buddy': {
         const fx = Math.sin(bike.heading), fz = Math.cos(bike.heading);
-        const tx = bike.x + fx * a.lead - fz * a.side * 4.2, tz = bike.z + fz * a.lead + fx * a.side * 4.2;
+        const tx = bike.x + fx * a.lead - fz * a.side * a.lane, tz = bike.z + fz * a.lead + fx * a.side * a.lane;
         const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
         if (d > 2) turnTo(a, Math.atan2(dx, dz), 2.0, dt); else turnTo(a, bike.heading, 2.0, dt);
         want = clamp(bike.speed * 1.02 + d * 1.1, 0, Math.max(a.spec.run, bike.speed * 1.15));
