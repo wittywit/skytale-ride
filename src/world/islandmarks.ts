@@ -178,34 +178,185 @@ const lampRow = (put: Put, n: number, gap: number, col = '#3a3d42') => {
   }
 };
 
-const howrah: Maker = (put) => {
-  const steel = '#6b7a86', deck = '#4d5660';
-  for (const sx of [-4.2, 4.2]) {
-    put(box(0.55, 6.4, 0.55), steel, { p: [sx, 3.2, -0.9] });
-    put(box(0.55, 6.4, 0.55), steel, { p: [sx, 3.2, 0.9] });
-    put(box(0.5, 0.4, 2.2), steel, { p: [sx, 6.4, 0] });
-    put(box(0.4, 0.3, 2.0), steel, { p: [sx, 4.2, 0] });
-  }
-  put(box(10.8, 0.5, 2.4), deck, { p: [0, 1.5, 0] });
-  put(box(11.6, 0.3, 0.3), steel, { p: [0, 6.5, -0.9] });
-  put(box(11.6, 0.3, 0.3), steel, { p: [0, 6.5, 0.9] });
-  for (const sz of [-0.9, 0.9]) for (let i = 0; i < 6; i++) {
-    const x = -3.4 + i * 1.36;
-    put(box(0.12, 5.2, 0.12), steel, { p: [x, 4.0, sz], r: [0, 0, (i - 2.5) * 0.09] });
-  }
-  return 6.2;
+type P3 = [number, number, number];
+const _UP = new THREE.Vector3(0, 1, 0), _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
+/** square-section member from a to b (truss chords, diagonals, bracing, chains) */
+const beam = (put: Put, a: P3, b: P3, t: number, col: string) => {
+  _bv.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const g = box(t, _bv.length(), t);
+  g.applyQuaternion(_bq.setFromUnitVectors(_UP, _bv.normalize()));
+  g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  put(g, col);
 };
+/** semicircular arch outline, base at y=0 */
+const roundArchPath = (p: THREE.Path, w: number, h: number) => {
+  const a = w / 2, hs = h - a;
+  p.moveTo(-a, 0); p.lineTo(-a, hs); p.absarc(0, hs, a, Math.PI, 0, true); p.lineTo(a, 0); p.lineTo(-a, 0);
+};
+const extrudeZ = (s: THREE.Shape, d: number) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -d / 2);
+/** wall slab with a round-arch opening, front at +d/2 */
+const rArchWall = (ww: number, wh: number, d: number, aw: number, ah: number) => {
+  const s = new THREE.Shape();
+  s.moveTo(-ww / 2, 0); s.lineTo(ww / 2, 0); s.lineTo(ww / 2, wh); s.lineTo(-ww / 2, wh); s.lineTo(-ww / 2, 0);
+  const h = new THREE.Path(); roundArchPath(h, aw, ah); s.holes.push(h);
+  return extrudeZ(s, d);
+};
+/** filled round-arch slab (blind arch, recess) */
+const rArchSolid = (w: number, h: number, d: number) => { const s = new THREE.Shape(); roundArchPath(s, w, h); return extrudeZ(s, d); };
+/** closed ring (parapet, railing band) from radius ri to ro, height h, base at y=0 */
+const ring = (ri: number, ro: number, h: number, seg = 20) =>
+  new THREE.LatheGeometry([new THREE.Vector2(ri, 0), new THREE.Vector2(ro, 0), new THREE.Vector2(ro, h), new THREE.Vector2(ri, h), new THREE.Vector2(ri, 0)], seg);
+
+/** Howrah Bridge: cantilever truss. Towers, curved cantilever arms, suspended span, deck, footpaths. */
+const howrah: Maker = (put) => {
+  const steel = '#7d7468', dark = '#55504a', stone = '#a99d88', bank = '#c2b49a', deckC = '#5d5b5e', path = '#9b958a';
+  const L = 6.0, TX = 3.2, Z = 1.1, D = 1.6, N = 30, P = (2 * L) / N;
+  // top chord: low suspended span, arms sweep up to the towers, anchor arms fall to the ends
+  const H = (x: number) => {
+    const a = Math.abs(x);
+    if (a <= 1.6) return 3.3 + 0.15 * (1 - (a / 1.6) ** 2);
+    if (a <= TX) return 3.3 + 3.7 * ((a - 1.6) / (TX - 1.6)) ** 1.6;
+    return 2.6 + 4.4 * (1 - (a - TX) / (L - TX)) ** 1.3;
+  };
+  // river, embankments, piers
+  put(box(5.4, 0.5, 6.4), '#5f95aa', { p: [0, -0.12, 0] });
+  for (const sx of [-1, 1]) {
+    put(box(1.4, 0.9, 6.4), bank, { p: [sx * 3.4, -0.15, 0] });
+    for (let k = 0; k < 3; k++) put(box(0.25, 0.12, 6.4), stone, { p: [sx * (2.78 + k * 0.22), 0.06 + k * 0.08, 0] });
+    put(box(1.3, 2.1, 3.2), stone, { p: [sx * TX, 0.45, 0] });
+    put(box(1.4, 0.1, 3.3), '#8e8370', { p: [sx * TX, 0.9, 0] });
+    put(box(0.8, 2.1, 3.0), stone, { p: [sx * L, 0.45, 0] });
+  }
+  const xs = Array.from({ length: N + 1 }, (_, i) => -L + i * P);
+  const tower = (i: number) => Math.abs(Math.abs(xs[i]) - TX) < 0.01;
+  const hanger = (i: number) => Math.abs(Math.abs(xs[i]) - 1.6) < 0.01;
+  for (const zz of [-Z, Z]) {
+    for (let i = 0; i <= N; i++) {
+      const x = xs[i], h = H(x);
+      if (!tower(i)) beam(put, [x, D, zz], [x, h, zz], hanger(i) ? 0.2 : 0.12, hanger(i) ? dark : steel);
+      put(box(0.3, 0.3, 0.28), dark, { p: [x, h, zz] });
+      if (i % 2 === 0) put(box(0.28, 0.28, 0.27), dark, { p: [x, D, zz] });
+      if (i === N) continue;
+      const x2 = xs[i + 1], h2 = H(x2);
+      beam(put, [x, h, zz], [x2, h2, zz], 0.22, steel);
+      beam(put, [x, D, zz], [x2, D, zz], 0.22, steel);
+      beam(put, [x, D, zz], [x2, h2, zz], 0.09, steel);
+      beam(put, [x, h, zz], [x2, D, zz], 0.09, steel);
+    }
+  }
+  // top lateral struts and bracing between the two truss planes
+  for (let i = 0; i <= N; i++) {
+    const x = xs[i], h = H(x);
+    beam(put, [x, h, -Z], [x, h, Z], 0.12, steel);
+    if (i < N && i % 2 === 0) {
+      const x2 = xs[i + 1], h2 = H(x2);
+      beam(put, [x, h, -Z], [x2, h2, Z], 0.07, dark);
+      beam(put, [x, h, Z], [x2, h2, -Z], 0.07, dark);
+    }
+  }
+  // towers: four legs each, rivet bands, portal frames, caps
+  for (const sx of [-1, 1]) {
+    const x = sx * TX;
+    for (const zz of [-Z, Z]) {
+      put(box(0.5, 6.2, 0.36), steel, { p: [x, 1.5 + 3.1, zz] });
+      for (let y = 2.1; y < 7.5; y += 0.9) put(box(0.56, 0.08, 0.42), dark, { p: [x, y, zz] });
+      put(cone(0.3, 0.45, 4), dark, { p: [x, 7.93, zz], r: [0, Math.PI / 4, 0] });
+    }
+    for (const y of [5.1, 6.3, 7.5]) put(box(0.32, 0.26, 2.2), steel, { p: [x, y, 0] });
+    for (const [y1, y2] of [[5.1, 6.3], [6.3, 7.5]]) {
+      beam(put, [x, y1, -Z], [x, y2, Z], 0.1, dark);
+      beam(put, [x, y1, Z], [x, y2, -Z], 0.1, dark);
+    }
+    put(box(0.7, 0.2, 2.7), dark, { p: [x, 7.8, 0] });
+  }
+  // deck, tram rails, cross girders, footpaths with railings
+  put(box(12.4, 0.16, 1.96), deckC, { p: [0, 1.62, 0] });
+  for (const z of [-0.35, 0.35]) put(box(12.4, 0.03, 0.08), '#3a3a3e', { p: [0, 1.715, z] });
+  for (let x = -L; x <= L + 0.01; x += 0.8) put(box(0.12, 0.22, 3.6), dark, { p: [x, 1.43, 0] });
+  for (const sz of [-1, 1]) {
+    put(box(12.4, 0.1, 0.5), path, { p: [0, 1.6, sz * 1.55] });
+    put(box(12.4, 0.05, 0.05), dark, { p: [0, 2.0, sz * 1.78] });
+    for (let x = -6.1; x <= 6.11; x += 0.61) put(box(0.05, 0.4, 0.05), dark, { p: [x, 1.85, sz * 1.78] });
+  }
+  return 6.4;
+};
+
+/** Victoria Memorial: white marble, central dome on a colonnaded drum with the angel, corner domes, loggias, portico. */
 const victoria: Maker = (put) => {
-  const w = '#f2eee2', d = '#e4dfd0';
-  put(box(8, 0.8, 5), d, { p: [0, 0.4, 0] });
-  put(box(6.4, 2.6, 3.6), w, { p: [0, 2.1, 0] });
-  put(box(2.4, 1.2, 2.4), w, { p: [0, 4.0, 0] });
-  put(cyl(1.3, 1.3, 1.0, 12), w, { p: [0, 4.9, 0] });
-  put(sph(1.5, 12, 7), '#f7f4ea', { p: [0, 5.4, 0] });
-  put(cone(0.18, 1.0, 6), '#3a6b52', { p: [0, 7.2, 0] });
-  for (const sx of [-3.2, 3.2]) for (const sz of [-1.8, 1.8]) put(sph(0.6, 8, 5), w, { p: [sx, 3.7, sz] });
-  put(box(2.0, 1.8, 0.3), '#3d3a38', { p: [0, 1.7, 1.85] });
-  return 5.6;
+  const marble = '#f1ede4', shade = '#e2ddd1', trim = '#d6d0c2', dark = '#5e6470', bronze = '#2f3a36';
+  // plinth, terrace and front stairs
+  put(box(11.0, 1.5, 8.2), '#cfc9bc', { p: [0, -0.45, 0] });
+  put(box(10.0, 0.5, 7.2), shade, { p: [0, 0.55, 0] });
+  for (let i = 0; i < 4; i++) put(box(3.2 - i * 0.1, 0.44 - i * 0.11, 0.3), shade, { p: [0, 0.3 + (0.44 - i * 0.11) / 2, 3.75 + i * 0.3] });
+  const y0 = 0.8;
+  // wings with a round-arched loggia on the front, blind arches behind
+  put(box(9.6, 2.6, 3.0), marble, { p: [0, y0 + 1.3, -0.1] });
+  put(box(9.8, 0.2, 3.2), trim, { p: [0, y0 + 2.7, -0.1] });
+  put(box(9.7, 0.14, 3.1), trim, { p: [0, y0 + 0.2, -0.1] });
+  for (const sx of [-1, 1]) {
+    put(box(1.75, 1.7, 0.04), dark, { p: [sx * 2.95, y0 + 0.85, 1.42] });
+    for (const k of [0, 1]) {
+      const x = sx * (2.52 + k * 0.86);
+      put(rArchWall(0.86, 2.4, 0.36, 0.56, 1.6), marble, { p: [x, y0, 1.6] });
+      put(rArchSolid(0.5, 1.2, 0.08), dark, { p: [x, y0 + 0.4, -1.62] });
+    }
+    put(box(1.78, 0.16, 0.42), trim, { p: [sx * 2.95, y0 + 2.48, 1.6] });
+    put(rArchSolid(0.6, 1.4, 0.08), dark, { p: [sx * 4.82, y0 + 0.4, -0.1], r: [0, Math.PI / 2, 0] });
+    // balustrade on the wing roof front edge
+    for (const x of rowX(2.4, 12)) put(box(0.07, 0.26, 0.07), marble, { p: [sx * (2.95 + x * 0.6), y0 + 2.93, 1.32] });
+    put(box(1.8, 0.06, 0.12), trim, { p: [sx * 2.95, y0 + 3.08, 1.32] });
+  }
+  // corner pavilions: octagonal towers with domes and small chhatris
+  for (const sx of [-1, 1]) for (const z of [1.4, -1.6]) {
+    const x = sx * 4.6;
+    put(cyl(0.75, 0.8, 3.0, 8), marble, { p: [x, y0 + 1.5, z] });
+    put(cyl(0.9, 0.9, 0.16, 8), trim, { p: [x, y0 + 3.08, z] });
+    put(cyl(0.56, 0.6, 0.5, 8), marble, { p: [x, y0 + 3.41, z] });
+    put(roundDome(0.62, 0.75, 8), marble, { p: [x, y0 + 3.66, z] });
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      put(cyl(0.025, 0.025, 0.32, 4), marble, { p: [x + Math.cos(a) * 0.14, y0 + 4.55, z + Math.sin(a) * 0.14] });
+    }
+    put(roundDome(0.2, 0.18, 8), marble, { p: [x, y0 + 4.71, z] });
+    put(cone(0.04, 0.22, 5), bronze, { p: [x, y0 + 4.99, z] });
+    put(rArchSolid(0.36, 0.9, 0.06), dark, { p: [x, y0 + 1.2, z + (z > 0 ? 0.76 : -0.76)] });
+  }
+  // central block, portico with columns and pediment
+  put(box(4.2, 3.4, 4.6), marble, { p: [0, y0 + 1.7, 0.2] });
+  put(box(4.4, 0.22, 4.8), trim, { p: [0, y0 + 3.5, 0.2] });
+  put(rArchSolid(1.1, 2.0, 0.08), dark, { p: [0, y0, 2.52] });
+  for (const sx of [-1, 1]) for (const y of [0.5, 2.0]) put(rArchSolid(0.4, 0.8, 0.06), dark, { p: [sx * 1.5, y0 + y, 2.52] });
+  for (const x of [-1.2, -0.4, 0.4, 1.2]) for (const c of columnParts(0.13, 2.6)) put(c.g, marble, { p: [x, y0 + c.y, 2.95] });
+  put(box(3.3, 0.3, 0.9), trim, { p: [0, y0 + 2.75, 2.85] });
+  put(prism(3.4, 0.75, 0.9), marble, { p: [0, y0 + 2.9, 2.85] });
+  put(box(0.04, 0.04, 0.04), marble, { p: [0, y0 + 2.9, 2.85] });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * 1.75, z = 0.2 + sz * 2.0;
+    for (let k = 0; k < 4; k++) put(cyl(0.035, 0.035, 0.5, 4), marble, { p: [x + (k & 1 ? 0.18 : -0.18), y0 + 3.86, z + (k & 2 ? 0.18 : -0.18)] });
+    put(box(0.5, 0.06, 0.5), trim, { p: [x, y0 + 4.14, z] });
+    put(roundDome(0.25, 0.25, 8), marble, { p: [x, y0 + 4.17, z] });
+  }
+  // drum with a ring colonnade, big dome, lantern, angel
+  const yd = y0 + 3.61;
+  put(box(3.4, 0.4, 3.4), shade, { p: [0, yd + 0.2, 0.2] });
+  put(cyl(1.95, 1.95, 0.12, 16), trim, { p: [0, yd + 0.46, 0.2] });
+  put(cyl(1.5, 1.5, 1.3, 16), marble, { p: [0, yd + 1.17, 0.2] });
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    put(cyl(0.065, 0.075, 1.0, 6), marble, { p: [Math.cos(a) * 1.78, yd + 1.02, 0.2 + Math.sin(a) * 1.78] });
+  }
+  put(cyl(1.97, 1.97, 0.16, 16), trim, { p: [0, yd + 1.6, 0.2] });
+  put(cyl(1.62, 1.62, 0.26, 16), marble, { p: [0, yd + 1.81, 0.2] });
+  put(roundDome(1.62, 1.95, 20), marble, { p: [0, yd + 1.94, 0.2] });
+  const yl = yd + 3.8;
+  put(cyl(0.26, 0.3, 0.5, 8), marble, { p: [0, yl + 0.2, 0.2] });
+  put(roundDome(0.32, 0.3, 8), marble, { p: [0, yl + 0.45, 0.2] });
+  put(sph(0.12, 8, 5), bronze, { p: [0, yl + 0.82, 0.2] });
+  put(cone(0.11, 0.48, 6), bronze, { p: [0, yl + 1.16, 0.2] });
+  put(sph(0.07, 6, 4), bronze, { p: [0, yl + 1.45, 0.2] });
+  for (const sx of [-1, 1]) put(box(0.32, 0.03, 0.14), bronze, { p: [sx * 0.15, yl + 1.25, 0.15], r: [0, 0, sx * 0.6] });
+  put(cyl(0.012, 0.02, 0.32, 4), bronze, { p: [0.12, yl + 1.42, 0.3], r: [0.4, 0, -0.7] });
+  return 5.8;
 };
 const ambassador: Maker = (put) => { car(put, 0, 0, 0.3, '#f2b81c', '#e5a812'); car(put, 3.2, 1.2, -0.4, '#f2b81c', '#e5a812'); return 3.2; };
 const tramLine: Maker = (put) => {
@@ -289,27 +440,174 @@ const doubleDecker: Maker = (put) => {
   return 3.2;
 };
 
+/** India Gate: sandstone war memorial arch on a stepped plinth, flame under the arch, canopy behind, chained lawn. */
 const indiaGate: Maker = (put) => {
-  const red = '#c98a6a';
-  put(box(7.4, 0.5, 5), '#b0b09a', { p: [0, 0.25, 0] });
-  put(box(6.4, 0.5, 4), '#bd9a7a', { p: [0, 0.75, 0] });
-  archWay(put, 5.2, 4.6, 2.6, red);
-  put(box(5.8, 0.4, 3), red, { p: [0, 6.0, 0] });
-  put(box(4.4, 0.3, 2.4), '#d6a98a', { p: [0, 6.3, 0] });
-  put(cyl(0.9, 1.0, 0.3, 10), '#3a3d42', { p: [0, 6.6, 0] });
-  return 4.6;
-};
-const qutub: Maker = (put) => {
-  const cols = ['#c4573a', '#d68a52', '#c4573a', '#e0b078', '#c4573a'];
-  const h = 1.7;
-  put(cyl(1.5, 1.7, 0.5, 12), '#a99a84', { p: [0, 0.25, 0] });
-  for (let i = 0; i < 5; i++) {
-    const rb = 1.25 - i * 0.17, rt = rb - 0.15, y = 0.5 + i * h;
-    put(cyl(rt, rb, h, 12), cols[i], { p: [0, y + h / 2, 0] });
-    put(cyl(rb + 0.3, rb + 0.3, 0.14, 12), '#8a6a52', { p: [0, y + h, 0] });
+  const sand = '#c9a57a', sandD = '#b58f63', sandL = '#dcc39b', dark = '#3b3735', grass = '#7fae5a', path = '#d8ccb4';
+  // lawn and paths
+  put(box(10.4, 1.4, 10.8), grass, { p: [0, -0.7, 0] });
+  put(box(2.0, 0.06, 10.8), path, { p: [0, 0.03, 0] });
+  put(box(10.4, 0.08, 1.0), path, { p: [0, 0.04, 3.6] });
+  // stepped plinth
+  put(box(7.2, 1.6, 4.4), sandD, { p: [0, -0.5, 0] });
+  put(box(6.6, 0.25, 3.8), sand, { p: [0, 0.425, 0] });
+  put(box(6.2, 0.2, 3.4), sandL, { p: [0, 0.65, 0] });
+  const y0 = 0.75, WH = 5.6, yt = y0 + WH;
+  // the arch, framed on both faces, side arches through the piers
+  put(rArchWall(5.6, WH, 2.6, 2.4, 4.2), sand, { p: [0, y0, 0] });
+  for (const sz of [-1, 1]) {
+    put(rArchWall(3.0, 4.7, 0.1, 2.4, 4.2), sandD, { p: [0, y0, sz * 1.35] });
+    for (const sx of [-1, 1]) {
+      put(box(1.0, 2.0, 0.06), sandD, { p: [sx * 2.0, y0 + 1.4, sz * 1.33] });
+      put(box(0.6, 1.4, 0.04), sandL, { p: [sx * 2.0, y0 + 1.4, sz * 1.37] });
+      put(box(1.1, 0.12, 0.1), sandL, { p: [sx * 2.0, y0 + 3.2, sz * 1.35] });
+    }
   }
-  put(sph(0.5, 8, 5), '#d9cdb8', { p: [0, 9.3, 0] });
-  return 2.6;
+  for (const sx of [-1, 1]) {
+    put(rArchSolid(1.1, 2.4, 0.06), dark, { p: [sx * 2.81, y0 + 0.3, 0], r: [0, Math.PI / 2, 0] });
+    put(rArchWall(1.7, 3.0, 0.08, 1.1, 2.4), sandD, { p: [sx * 2.84, y0 + 0.3, 0], r: [0, Math.PI / 2, 0] });
+  }
+  // cornice, inscription band with lettering, attic steps, shallow bowl
+  put(box(6.0, 0.25, 3.0), sandL, { p: [0, yt + 0.125, 0] });
+  put(box(5.4, 0.6, 2.7), sandL, { p: [0, yt + 0.55, 0] });
+  for (const sz of [-1, 1]) {
+    for (let i = 0; i < 14; i++) {
+      if (i === 5 || i === 8) continue;
+      put(box(0.14, 0.22, 0.04), sandD, { p: [-1.69 + i * 0.26, yt + 0.6, sz * 1.36] });
+    }
+    for (const sx of [-1, 1]) put(box(0.5, 0.08, 0.04), sandD, { p: [sx * 2.35, yt + 0.6, sz * 1.36] });
+  }
+  put(box(5.8, 0.15, 2.9), sand, { p: [0, yt + 0.925, 0] });
+  put(box(4.6, 0.4, 2.2), sand, { p: [0, yt + 1.2, 0] });
+  put(box(3.6, 0.3, 1.8), sandL, { p: [0, yt + 1.55, 0] });
+  put(box(2.6, 0.2, 1.4), sand, { p: [0, yt + 1.8, 0] });
+  put(cyl(0.75, 0.5, 0.28, 16), sandD, { p: [0, yt + 2.04, 0] });
+  // Amar Jawan under the arch: cenotaph, reversed rifle, helmet, four flame urns
+  put(box(1.6, 0.06, 1.4), sandL, { p: [0, y0 + 0.03, 0] });
+  put(box(0.9, 0.45, 0.5), dark, { p: [0, y0 + 0.285, 0] });
+  put(box(0.05, 0.6, 0.05), '#24211f', { p: [0, y0 + 0.81, 0] });
+  put(sph(0.11, 8, 5), '#24211f', { p: [0, y0 + 1.15, 0] });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    put(cyl(0.12, 0.08, 0.3, 8), sandL, { p: [sx * 0.75, y0 + 0.21, sz * 0.55] });
+    put(cone(0.08, 0.26, 6), '#ff9a3c', { p: [sx * 0.75, y0 + 0.49, sz * 0.55] });
+  }
+  // canopy (chhatri) behind the gate
+  const cz = -4.4;
+  put(box(1.8, 1.2, 1.8), sandD, { p: [0, -0.3, cz] });
+  put(box(1.6, 0.15, 1.6), sandL, { p: [0, 0.375, cz] });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(cyl(0.09, 0.11, 2.0, 8), sand, { p: [sx * 0.55, 1.45, cz + sz * 0.55] });
+  put(box(1.5, 0.25, 1.5), sandL, { p: [0, 2.575, cz] });
+  put(cyl(0.72, 0.78, 0.2, 8), sand, { p: [0, 2.8, cz] });
+  put(roundDome(0.62, 0.62, 12), sandL, { p: [0, 2.9, cz] });
+  put(cone(0.06, 0.32, 6), sandD, { p: [0, 3.66, cz] });
+  // bollard ring with chains, open on the front and back paths
+  const posts: [number, number][] = [];
+  for (let x = -4.2; x <= 4.21; x += 0.7) posts.push([x, 3.0]);
+  for (let z = 2.25; z >= -2.26; z -= 0.75) posts.push([4.2, z]);
+  for (let x = 4.2; x >= -4.21; x -= 0.7) posts.push([x, -3.0]);
+  for (let z = -2.25; z <= 2.26; z += 0.75) posts.push([-4.2, z]);
+  posts.forEach(([x, z], i) => {
+    put(cyl(0.06, 0.07, 0.4, 6), '#f0ece2', { p: [x, 0.28, z] });
+    const [x2, z2] = posts[(i + 1) % posts.length];
+    if (Math.abs(z - z2) < 0.01 && Math.abs(x + x2) / 2 < 1.0) return;
+    beam(put, [x, 0.4, z], [x2, 0.4, z2], 0.025, dark);
+  });
+  return 5.5;
+};
+
+/** fluted shaft: n flutes, kind round / angular / alternating, amplitude a (fraction of radius) */
+const fluted = (rb: number, rt: number, h: number, n: number, kind: 'round' | 'angular' | 'alt', a: number) => {
+  const g = new THREE.CylinderGeometry(rt, rb, h, n * 6, 1, true);
+  const p = g.attributes.position, S = n * 6;
+  for (let i = 0; i < p.count; i++) {
+    let t = Math.atan2(p.getX(i), p.getZ(i));
+    if (t < 0) t += Math.PI * 2;
+    const k = Math.round((t / (Math.PI * 2)) * S) % S, u = (k % 6) / 6, fi = Math.floor(k / 6);
+    const round = kind === 'round' || (kind === 'alt' && fi % 2 === 0);
+    const bump = round ? Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)) : 1 - Math.abs(2 * u - 1);
+    const f = 1 + a * bump;
+    p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f);
+  }
+  g.deleteAttribute('normal');
+  return g;
+};
+
+/** Qutub Minar: five fluted storeys with muqarnas balconies, marble top, cupola. Alai Darwaza, iron pillar, arcade ruins. */
+const qutub: Maker = (put) => {
+  const red = '#b0583e', band = '#8e4430', marble = '#ece6da', stone = '#b9ab95', ruin = '#a8826a', grass = '#86ad5e', path = '#cdbb9a';
+  put(box(9.6, 1.4, 9.6), grass, { p: [0, -0.6, 0] });
+  put(box(1.2, 0.04, 2.9), path, { p: [0, 0.12, 3.35] });
+  put(box(3.8, 1.0, 3.8), band, { p: [0, 0, 0] });
+  put(box(4.0, 0.08, 4.0), stone, { p: [0, 0.54, 0] });
+  put(cyl(1.85, 1.95, 0.16, 16), red, { p: [0, 0.66, 0] });
+  const y0 = 0.74, HS = [3.3, 2.6, 2.2, 1.9, 1.6], TOT = HS.reduce((s, h) => s + h, 0);
+  const rAt = (y: number) => 1.55 - ((y - y0) / TOT) * 0.95;
+  const KIND: ('alt' | 'round' | 'angular')[] = ['alt', 'round', 'angular', 'round', 'round'];
+  let y = y0;
+  HS.forEach((h, i) => {
+    const rb = rAt(y), rt = rAt(y + h), col = i < 3 ? red : marble, bc = i < 3 ? band : red;
+    const n = i === 0 ? 16 : 12;
+    put(fluted(rb, rt, h, n, KIND[i], 0.1), col, { p: [0, y + h / 2, 0] });
+    // inscription bands hugging the flutes
+    for (const f of i < 3 ? [0.22, 0.5] : [0.3, 0.7]) {
+      const yb = y + h * f;
+      put(fluted(rAt(yb - 0.08) * 1.045, rAt(yb + 0.08) * 1.045, 0.16, n, KIND[i], 0.1), bc, { p: [0, yb, 0] });
+    }
+    // balcony on stepped muqarnas corbels with brackets and a parapet
+    const yt = y + h, r = rAt(yt) * 1.1;
+    for (let k = 0; k < 3; k++) put(cyl(r + 0.1 * (k + 1), r + 0.1 * k, 0.12, 16), k === 1 ? bc : col, { p: [0, yt - 0.3 + k * 0.12, 0] });
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      put(box(0.07, 0.14, 0.2), bc, { p: [Math.sin(a) * (r + 0.3), yt - 0.06, Math.cos(a) * (r + 0.3)], r: [0, a, 0] });
+    }
+    put(cyl(r + 0.42, r + 0.42, 0.1, 20), col, { p: [0, yt + 0.05, 0] });
+    put(ring(r + 0.35, r + 0.41, 0.26, 20), i < 3 ? red : marble, { p: [0, yt + 0.1, 0] });
+    put(ring(r + 0.34, r + 0.42, 0.05, 20), bc, { p: [0, yt + 0.36, 0] });
+    y = yt;
+  });
+  // cupola on the top balcony
+  put(cyl(0.6, 0.6, 0.1, 12), marble, { p: [0, y + 0.15, 0] });
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    put(cyl(0.04, 0.04, 0.7, 6), marble, { p: [Math.sin(a) * 0.42, y + 0.55, Math.cos(a) * 0.42] });
+  }
+  put(cyl(0.58, 0.58, 0.08, 12), red, { p: [0, y + 0.94, 0] });
+  put(roundDome(0.5, 0.42, 12), marble, { p: [0, y + 0.98, 0] });
+  put(cone(0.05, 0.3, 6), band, { p: [0, y + 1.55, 0] });
+  // iron pillar on a railed platform
+  const ix = -2.9, iz = 2.3;
+  put(box(1.0, 1.0, 1.0), stone, { p: [ix, -0.1, iz] });
+  put(cyl(0.09, 0.11, 2.4, 10), '#3b3632', { p: [ix, 1.6, iz] });
+  put(cyl(0.15, 0.1, 0.2, 10), '#3b3632', { p: [ix, 2.9, iz] });
+  put(cyl(0.07, 0.15, 0.14, 10), '#3b3632', { p: [ix, 3.07, iz] });
+  const c4: P3[] = [[ix - 0.45, 0.78, iz - 0.45], [ix + 0.45, 0.78, iz - 0.45], [ix + 0.45, 0.78, iz + 0.45], [ix - 0.45, 0.78, iz + 0.45]];
+  c4.forEach((c, i) => {
+    put(box(0.05, 0.4, 0.05), '#4a4440', { p: [c[0], 0.6, c[2]] });
+    beam(put, c, c4[(i + 1) % 4], 0.03, '#4a4440');
+  });
+  // Alai Darwaza: square domed gate, pointed arches with marble frames
+  const ax = 2.7, az = 1.5, ay = 0.4;
+  put(box(2.4, 0.8, 2.4), band, { p: [ax, 0, az] });
+  for (const s of [-1, 1]) {
+    put(archWall(2.0, 1.9, 0.25, 0.9, 1.5), red, { p: [ax, ay, az + s * 0.875] });
+    put(archWall(1.5, 1.9, 0.25, 0.9, 1.5), red, { p: [ax + s * 0.875, ay, az], r: [0, Math.PI / 2, 0] });
+    put(archWall(1.2, 1.7, 0.04, 0.9, 1.5), marble, { p: [ax, ay, az + s * 1.02] });
+    put(archWall(1.2, 1.7, 0.04, 0.9, 1.5), marble, { p: [ax + s * 1.02, ay, az], r: [0, Math.PI / 2, 0] });
+  }
+  put(box(2.06, 0.12, 2.06), marble, { p: [ax, ay + 1.78, az] });
+  put(box(2.12, 0.14, 2.12), band, { p: [ax, ay + 1.97, az] });
+  put(cyl(0.85, 0.9, 0.25, 16), red, { p: [ax, ay + 2.165, az] });
+  put(roundDome(0.88, 0.75, 16), marble, { p: [ax, ay + 2.29, az] });
+  put(cone(0.06, 0.22, 6), band, { p: [ax, ay + 3.15, az] });
+  // arcade ruins: pillar rows, broken lintels, a pointed screen arch
+  for (let k = 0; k < 6; k++) {
+    const x = -3.6 + k * 0.5;
+    for (const z of [-2.5, -3.0]) put(box(0.18, 1.5, 0.18), ruin, { p: [x, 0.85, z] });
+    if (k % 3 !== 2) put(box(0.6, 0.14, 0.7), ruin, { p: [x + 0.25, 1.67, -2.75] });
+  }
+  put(archWall(2.4, 2.6, 0.3, 1.2, 2.0), ruin, { p: [-1.0, 0.1, -3.5] });
+  put(box(0.7, 0.35, 0.3), ruin, { p: [-1.75, 2.87, -3.5] });
+  put(box(0.4, 0.2, 0.3), ruin, { p: [-0.1, 2.8, -3.5] });
+  return 4.0;
 };
 const autoRickshaw: Maker = (put) => {
   for (const [x, z, yw] of [[0, 0, 0.3], [2.8, 1.3, -0.5]] as const) {
