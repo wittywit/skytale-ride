@@ -49,6 +49,7 @@ export function buildVoice(rawSignal: (d: string) => void, onState: (s: VoiceSta
   return {
     get state() { return state; },
     get connected() { return !!pc && pc.connectionState !== 'failed' && pc.connectionState !== 'closed' && pc.connectionState !== 'disconnected'; },
+    get up() { return pc?.connectionState === 'connected'; },
     resume() { if (audio.srcObject) void audio.play().catch(() => {}); },
     /** Host calls this when the friend arrives. */
     async call() {

@@ -133,22 +133,43 @@ function reedGeo(): THREE.BufferGeometry {
   return b.build();
 }
 
+/** Three curved, tapered, segmented blades per tuft (as in Weather). Sway grows toward the tip. */
 function tuftGeo(): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [], sway: number[] = [], nor: number[] = [];
+  const r = rng(11);
+  const pos: number[] = [], col: number[] = [], sw: number[] = [];
   const base = new THREE.Color('#c4d6b0'), tip = new THREE.Color('#ffffff');
-  for (const [a, h, off] of [[0, 0.2, 0], [2.2, 0.15, 0.06], [4.3, 0.17, 0.05]]) {
-    const cx = Math.cos(a), cz = Math.sin(a);
-    const ox = cz * off, oz = -cx * off;
-    pos.push(ox - cx * 0.028, 0, oz - cz * 0.028, ox + cx * 0.028, 0, oz + cz * 0.028, ox + cz * 0.04, h, oz - cx * 0.04);
-    for (const c of [base, base, tip]) col.push(c.r, c.g, c.b);
-    sway.push(0, 0, 0.12);
-    for (let i = 0; i < 3; i++) nor.push(0, 1, 0);
+  for (let b = 0; b < 4; b++) {
+    const ang = b * 1.6 + r() * 0.6;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const lean = 0.06 + r() * 0.05;
+    const h = 0.22 + r() * 0.14;
+    const w = 0.045;
+    const bx = (r() - 0.5) * 0.08, bz = (r() - 0.5) * 0.08;
+    const S = 3;
+    const pt = (t: number, side: number) => {
+      const off = lean * t * t;
+      const hw = w * (1 - t) * side;
+      return [bx + ca * off - sa * hw, t * h, bz + sa * off + ca * hw];
+    };
+    for (let k = 0; k < S; k++) {
+      const t0 = k / S, t1 = (k + 1) / S;
+      const quad = k < S - 1
+        ? [pt(t0, -1), pt(t0, 1), pt(t1, 1), pt(t0, -1), pt(t1, 1), pt(t1, -1)]
+        : [pt(t0, -1), pt(t0, 1), pt(1, 0)];
+      const ts = k < S - 1 ? [t0, t0, t1, t0, t1, t1] : [t0, t0, 1];
+      quad.forEach((q, i) => {
+        pos.push(...q);
+        const c = base.clone().lerp(tip, ts[i] * 0.8);
+        col.push(c.r, c.g, c.b);
+        sw.push(Math.pow(ts[i], 1.6));
+      });
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(0).flatMap(() => [0, 1, 0]), 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('aSway', new THREE.Float32BufferAttribute(sway, 1));
+  g.setAttribute('aSway', new THREE.Float32BufferAttribute(sw, 1));
   return g;
 }
 
@@ -384,9 +405,9 @@ export interface Grass {
 }
 
 export function buildGrass(): Grass {
-  const SPACING = 0.9, RADIUS = 20;
+  const SPACING = 0.6, RADIUS = 20;
   const MAX = Math.ceil((Math.PI * RADIUS * RADIUS) / (SPACING * SPACING)) + 64;
-  const mat = toon({ snowFlat: true });
+  const mat = toon({ snowFlat: true, side: THREE.DoubleSide });
   const tufts = new THREE.InstancedMesh(tuftGeo(), mat, MAX);
   const flowers = new THREE.InstancedMesh(flowerGeo(), mat, 700);
   for (const m of [tufts, flowers]) { m.frustumCulled = false; m.receiveShadow = true; }
@@ -415,7 +436,7 @@ export function buildGrass(): Grass {
         for (let j = cj - n; j <= cj + n; j++) {
           const x = (i + hash(i, j, 1) - 0.5) * SPACING, z = (j + hash(i, j, 2) - 0.5) * SPACING;
           const d = Math.hypot(x - px, z - pz);
-          if (d > RADIUS || hash(i, j, 3) < 0.4 || isBlocked(x, z)) continue;
+          if (d > RADIUS || hash(i, j, 3) < 0.12 || isBlocked(x, z)) continue;
           const sc = (0.65 + hash(i, j, 4) * 0.75) * (1 - smooth(RADIUS * 0.65, RADIUS, d));
           e.set(0, hash(i, j, 5) * Math.PI * 2, 0);
           m4.compose(p.set(x, heightAt(x, z), z), q.setFromEuler(e), s.setScalar(Math.max(sc, 0.001)));

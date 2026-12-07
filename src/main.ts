@@ -341,7 +341,7 @@ function start() {
     micBtn.hidden = false;
     document.querySelector<HTMLElement>('.voice-row')!.hidden = false;
     coop = buildCoop(room, look, seed, host, {
-      onFriend: (f) => { if (!host && !KTM && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); if (host && voice && !voice.connected) void voice.call(); coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
+      onFriend: (f) => { if (!host && !KTM && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); if (host && voice && !voice.connected) { void voice.call(); const v = voice; setTimeout(() => { if (host && v === voice && !v.up) void v.call(); }, 8000); } coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
       onBell: () => { ding(); const p = friend.pose; if (p) props.bell(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1, p.z)); },
       onLeave: () => { friendGone = 5; voice?.hangup(); toast('Your friend left', 'Keep riding.', 3); },
       onRtc: (d) => void voice?.onSignal(d),

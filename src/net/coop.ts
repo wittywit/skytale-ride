@@ -95,7 +95,9 @@ export function buildCoop(room: string, look: Look, seed: number, host: boolean,
     else if (m.t === 'bye' && m.id === friendId) { friend = null; friendId = ''; cb.onLeave(); }
   });
   hello();
-  const beat = setInterval(() => { if (!friend) hello(); else if (performance.now() - lastSeen > 6000) { friend = null; friendId = ''; cb.onLeave(); } }, 1500);
+  let tick = 0;
+  // a rider who still has a friend also says hello every 3rd beat: if the other side timed out and reset (new person on the same room, a reload), it learns of us and calls us again
+  const beat = setInterval(() => { if (!friend || ++tick % 3 === 0) hello(); if (!friend) return; if (performance.now() - lastSeen > 6000) { friend = null; friendId = ''; cb.onLeave(); } }, 1500);
   addEventListener('pagehide', () => tr.send({ t: 'bye', id }));
   let sentAt = 0;
   return {
