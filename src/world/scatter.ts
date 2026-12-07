@@ -138,13 +138,13 @@ function tuftGeo(): THREE.BufferGeometry {
   const r = rng(11);
   const pos: number[] = [], col: number[] = [], sw: number[] = [];
   const base = new THREE.Color('#c4d6b0'), tip = new THREE.Color('#ffffff');
-  for (let b = 0; b < 4; b++) {
-    const ang = b * 1.6 + r() * 0.6;
+  for (let b = 0; b < 9; b++) {
+    const ang = b * 2.4 + r() * 0.8;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const lean = 0.06 + r() * 0.05;
-    const h = 0.22 + r() * 0.14;
-    const w = 0.045;
-    const bx = (r() - 0.5) * 0.08, bz = (r() - 0.5) * 0.08;
+    const h = 0.16 + r() * 0.2;
+    const w = 0.02;
+    const bx = (r() - 0.5) * 0.14, bz = (r() - 0.5) * 0.14;
     const S = 3;
     const pt = (t: number, side: number) => {
       const off = lean * t * t;

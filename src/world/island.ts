@@ -47,7 +47,7 @@ const BIOMES: Biome[] = [
   { name: 'pine', dense: 2, extra: [14], road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7, 13] },
   { name: 'dry', extra: [16, 17], road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12, 13] },
   { name: 'lush', dense: 3, extra: [17, 18, 23], road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1, 13] },
-  { name: 'sparse meadow', dense: 2, extra: [16, 24], trees: 0.22, bloom: 0.5, road: 'dirt', a: '#80b254', b: '#a2ca69', c: '#6f9f48', meadow: '#bccd70', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
+  { name: 'sparse meadow', dense: 3, extra: [16, 24], trees: 0.22, bloom: 0.5, road: 'dirt', a: '#80b254', b: '#a2ca69', c: '#6f9f48', meadow: '#bccd70', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
   { name: 'cherry glade', dense: 3, paint: true, extra: [18, 22, 24], trees: 0.5, bloom: 0.7, road: 'dirt', a: '#86b45c', b: '#a6cc72', c: '#74a24e', meadow: '#c2d078', bank: '#d4c09a', bed: '#6f8a72', density: 0.9, skip: [13] },
   { name: 'tulip valley', dense: 3, paint: true, extra: [21, 22, 25], trees: 0, bloom: 1.5, road: 'dirt', a: '#7ab04e', b: '#9cc864', c: '#68a044', meadow: '#b8cd6c', bank: '#cbb58c', bed: '#6f8a6a', density: 0.9, skip: [1, 2, 3, 10, 11, 13] },
   { name: 'poppy field', dense: 3, extra: [24, 22, 21], trees: 0, bloom: 1.6, road: 'dirt', a: '#9ab450', b: '#b8cb68', c: '#86a044', meadow: '#cdcf74', bank: '#d4bc90', bed: '#7d8a62', density: 0.9, skip: [1, 2, 3, 10, 11, 13] },
