@@ -213,21 +213,21 @@ ${
     // edge darkening: pigment pools toward the silhouette of each element, deeper and richer rather than grey
     vec3 vn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     float edge = smoothstep(0.45, 1.0, 1.0 - abs(dot(vn, normalize(vViewPosition))));
-    dens += edge * 0.75;
+    dens += edge * 0.6;
     if (uPaintLite < 0.5) {
       // turbulence: wet blooms whose rims pool dark (overlap) and sometimes leave a pale gap
       float t1 = pNoise(q * 2.6 + 21.0);
       float t2 = pNoise(q * 6.5 - 5.0);
       float ridge = 1.0 - abs(t1 - 0.5) * 2.0;
-      float pool = smoothstep(0.72, 0.97, ridge);
-      float gap = smoothstep(0.9, 1.0, ridge) * step(0.62, t2);
+      float pool = smoothstep(0.5, 1.0, ridge);
+      float gap = smoothstep(0.85, 1.0, ridge) * smoothstep(0.5, 0.75, t2);
       dens += 0.35 * pool;
       c = mix(c, vec3(0.99, 0.97, 0.92), 0.14 * gap);
       // granulation in the element's own paper
-      float gr = pHash(floor(q0 * 34.0)) * 0.6 + pNoise(q0 * 90.0) * 0.4;
+      float gr = pNoise(q0 * 22.0) * 0.6 + pNoise(q0 * 55.0) * 0.4;
       dens += 0.3 * (gr - 0.5) * (0.5 + w);
       // drybrush on upward faces (ground, grass, roofs): pigment catches only the peaks, paper shows in the valleys
-      float dry = smoothstep(0.66, 0.8, pNoise(q0 * 38.0 + vec2(pNoise(q0 * 3.0) * 4.0, 0.0))) * smoothstep(0.55, 0.85, up) * (1.0 - w * 0.6);
+      float dry = smoothstep(0.5, 0.85, pNoise(q0 * 38.0 + vec2(pNoise(q0 * 3.0) * 4.0, 0.0))) * smoothstep(0.55, 0.85, up) * (1.0 - w * 0.6);
       c = mix(c, vec3(0.97, 0.95, 0.88), 0.28 * dry);
     }
     // pigment density applied to OkLab lightness only (hue and chroma stay clean): L' = L * (1 - (1 - L) * d)
@@ -249,6 +249,12 @@ ${
   if (${o.field || o.noPaint ? 'false &&' : ''} uPaint > 0.001) {
     // softer, slightly warm shadows; no screen-space texture
     outgoingLight = mix(outgoingLight, outgoingLight * 0.96 + 0.03, uPaint * 0.5);
+    // smudge: melt the hard toon bands and facet steps into a soft wrap gradient
+    #if NUM_DIR_LIGHTS > 0
+    { float ndl = dot(normal, directionalLights[0].direction) * 0.5 + 0.5;
+      vec3 soft = diffuseColor.rgb * (0.62 + 0.5 * ndl * ndl) + uRimColor * rim * uRimStr;
+      outgoingLight = mix(outgoingLight, soft, uPaint * 0.6); }
+    #endif
     outgoingLight *= 1.0 - uPaint * 0.14 * rim;
   }
 }
