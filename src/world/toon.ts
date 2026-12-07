@@ -49,6 +49,8 @@ export interface ToonOpts {
   city?: boolean;
   /** painted grass field: fine blade streaks, soft patches and a wind wave on green ground */
   field?: boolean;
+  /** ground and road: skip the watercolour layers */
+  noPaint?: boolean;
 }
 
 export function toon(o: ToonOpts = {}): THREE.MeshToonMaterial {
@@ -194,7 +196,7 @@ ${
   }`
     : ''
 }
-  if (uPaint > 0.001) {
+  if (${o.field || o.noPaint ? 'false &&' : ''} uPaint > 0.001) {
     // every element carries its own pigment: noise is anchored to the object, not the screen
     float hid = pHash(floor(vObj.xz * 1.3) + floor(vObj.y * 1.3) * 7.0);
     vec3 lp = vWorldPos - vObj;
@@ -244,7 +246,7 @@ ${
   vec3 vdir = normalize(vViewPosition);
   float rim = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0);
   outgoingLight += uRimColor * rim * uRimStr;
-  if (uPaint > 0.001) {
+  if (${o.field || o.noPaint ? 'false &&' : ''} uPaint > 0.001) {
     // softer, slightly warm shadows; no screen-space texture
     outgoingLight = mix(outgoingLight, outgoingLight * 0.96 + 0.03, uPaint * 0.5);
     outgoingLight *= 1.0 - uPaint * 0.14 * rim;
@@ -253,6 +255,6 @@ ${
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => `sky-toon-${o.flat === false ? 'sm' : 'fl'}-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}-${o.field ? 1 : 0}`;
+  m.customProgramCacheKey = () => `sky-toon-${o.flat === false ? 'sm' : 'fl'}-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}-${o.field ? 1 : 0}-${o.noPaint ? 1 : 0}`;
   return m;
 }

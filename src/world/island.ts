@@ -9,6 +9,7 @@ import type { Island, Path } from './ground';
 import { landmarkMesh } from './islandmarks';
 import { forestGen } from './scatter';
 import { roadColor } from './roadstyle';
+import { toon } from './toon';
 import type { RoadStyle } from './roadstyle';
 import { clamp, lerp, noise2, rng, smooth } from './util';
 
@@ -296,6 +297,10 @@ function paletteColor(b: Biome, plan: IslandPlan, x: number, z: number, near: nu
   return out;
 }
 
+let _ground: THREE.Material | null = null;
+/** terrain and road on islands: same toon look, no watercolour layers */
+const groundMat = (): THREE.Material => (_ground ??= toon({ noPaint: true }));
+
 export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: number): Generator<void, THREE.Group> {
   const group = new THREE.Group();
   group.position.set(plan.ox, 0, plan.oz);
@@ -338,7 +343,7 @@ export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: numb
       g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, mat);
+      const mesh = new THREE.Mesh(g, groundMat());
       mesh.receiveShadow = true;
       group.add(mesh);
       yield;
@@ -374,7 +379,7 @@ export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: numb
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     g.computeVertexNormals();
     g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, mat);
+    const mesh = new THREE.Mesh(g, groundMat());
     mesh.receiveShadow = true;
     group.add(mesh);
   }

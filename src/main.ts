@@ -78,7 +78,7 @@ function start() {
 
   const mat = toon();
   scene.add(buildGround(toon({ sway: false, field: true })));
-  scene.add(buildRoad(toon({ sway: false })));
+  scene.add(buildRoad(toon({ sway: false, noPaint: true })));
   prepareValley();
   scene.add(buildForest(mat));
   const grass = buildGrass();
