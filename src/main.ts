@@ -509,6 +509,7 @@ function start() {
       const m = stream.mood(stream.current);
       const bi = stream.biomeOf(stream.current);
       grass.style.flowers = bi?.flowers !== false;
+      grass.style.dense = bi?.dense ?? 1;
       if (stream.current !== lastWelcome) { lastWelcome = stream.current; if (bi?.city) toast(`Welcome to ${bi.city}`, 'A small stylised island.', 3.5); }
       grass.style.tint = bi?.grass ? (grassTint.set(bi.grass), grassTint) : null;
       paintK += ((bi?.paint || /[?&]paint=1/.test(location.search) ? 1 : 0) - paintK) * (1 - Math.exp(-worldDt * 1.5));

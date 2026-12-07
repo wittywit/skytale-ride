@@ -400,13 +400,13 @@ export function* forestGen(mat: THREE.Material, o: ForestOpts): Generator<void, 
 export interface Grass {
   group: THREE.Group;
   /** set from the island under the rider: flat tint (or null) and whether wildflowers grow */
-  style: { tint: THREE.Color | null; flowers: boolean };
+  style: { tint: THREE.Color | null; flowers: boolean; dense: number };
   update(x: number, z: number): void;
 }
 
 export function buildGrass(): Grass {
   const SPACING = 0.6, RADIUS = 20;
-  const MAX = Math.ceil((Math.PI * RADIUS * RADIUS) / (SPACING * SPACING)) + 64;
+  const MAX = Math.ceil((Math.PI * RADIUS * RADIUS) / (SPACING * SPACING)) * 3 + 64;
   const mat = toon({ snowFlat: true, side: THREE.DoubleSide });
   const tufts = new THREE.InstancedMesh(tuftGeo(), mat, MAX);
   const flowers = new THREE.InstancedMesh(flowerGeo(), mat, 700);
@@ -420,13 +420,13 @@ export function buildGrass(): Grass {
     const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  let lx = 1e9, lz = 1e9, lastF = true, lastT: THREE.Color | null = null;
-  const style = { tint: null as THREE.Color | null, flowers: true };
+  let lx = 1e9, lz = 1e9, lastF = true, lastT: THREE.Color | null = null, lastD = 1;
+  const style = { tint: null as THREE.Color | null, flowers: true, dense: 1 };
   return {
     group,
     style,
     update(px, pz) {
-      if (style.flowers !== lastF || style.tint !== lastT) { lastF = style.flowers; lastT = style.tint; lx = 1e9; }
+      if (style.flowers !== lastF || style.tint !== lastT || style.dense !== lastD) { lastF = style.flowers; lastT = style.tint; lastD = style.dense; lx = 1e9; }
       if ((px - lx) ** 2 + (pz - lz) ** 2 < 4) return;
       lx = px; lz = pz;
       const ci = Math.round(px / SPACING), cj = Math.round(pz / SPACING);
@@ -434,21 +434,24 @@ export function buildGrass(): Grass {
       let t = 0, f = 0;
       for (let i = ci - n; i <= ci + n; i++) {
         for (let j = cj - n; j <= cj + n; j++) {
-          const x = (i + hash(i, j, 1) - 0.5) * SPACING, z = (j + hash(i, j, 2) - 0.5) * SPACING;
+          for (let k = 0; k < style.dense; k++) {
+          const o = k * 17;
+          const x = (i + hash(i + o, j, 1) - 0.5) * SPACING, z = (j + hash(i + o, j, 2) - 0.5) * SPACING;
           const d = Math.hypot(x - px, z - pz);
-          if (d > RADIUS || hash(i, j, 3) < 0.12 || isBlocked(x, z)) continue;
-          const sc = (0.65 + hash(i, j, 4) * 0.75) * (1 - smooth(RADIUS * 0.65, RADIUS, d));
-          e.set(0, hash(i, j, 5) * Math.PI * 2, 0);
+          if (d > RADIUS || hash(i + o, j, 3) < (k ? 0.05 : 0.12) || isBlocked(x, z)) continue;
+          const sc = (0.65 + hash(i + o, j, 4) * 0.75) * (1 - smooth(RADIUS * 0.65, RADIUS, d));
+          e.set(0, hash(i + o, j, 5) * Math.PI * 2, 0);
           m4.compose(p.set(x, heightAt(x, z), z), q.setFromEuler(e), s.setScalar(Math.max(sc, 0.001)));
-          const bloom = style.flowers && noise2(x * 0.22 + 40, z * 0.22) > 0.63 && hash(i, j, 6) < 0.4;
+          const bloom = k === 0 && style.flowers && noise2(x * 0.22 + 40, z * 0.22) > 0.63 && hash(i + o, j, 6) < 0.4;
           if (bloom && f < flowers.instanceMatrix.count) {
             flowers.setMatrixAt(f, m4);
-            flowers.setColorAt(f, petals[Math.floor(hash(i, j, 7) * petals.length)]);
+            flowers.setColorAt(f, petals[Math.floor(hash(i + o, j, 7) * petals.length)]);
             f++;
           } else if (t < MAX) {
             tufts.setMatrixAt(t, m4);
-            tufts.setColorAt(t, style.tint ? col.copy(style.tint).multiplyScalar(0.92 + hash(i, j, 8) * 0.16) : groundColor(x, z, col).multiplyScalar(1.12));
+            tufts.setColorAt(t, style.tint ? col.copy(style.tint).multiplyScalar(0.92 + hash(i + o, j, 8) * 0.16) : groundColor(x, z, col).multiplyScalar(1.12));
             t++;
+          }
           }
         }
       }
