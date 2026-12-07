@@ -581,6 +581,9 @@ function start() {
         renderer.setPixelRatio(ratio);
         resize();
         slow = 0;
+      } else if (slow >= 4 && ratio <= 1 && shared.uPaintLite.value < 1) {
+        shared.uPaintLite.value = 1; // thermal or slow: only now trim the watercolour layers
+        slow = 0;
       }
     }
     stats.x = bike.x;

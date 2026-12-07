@@ -8,6 +8,8 @@ export const shared = {
   uWet: { value: 0 },
   /** 0..1 watercolour look, eased by main.ts on islands flagged paint */
   uPaint: { value: 0 },
+  /** 1 once the device runs hot or slow: drops the costly watercolour layers */
+  uPaintLite: { value: 0 },
   uSnow: { value: 0 },
   uRimColor: { value: new THREE.Color('#fff1d6') },
   uRimStr: { value: 0.28 },
@@ -107,7 +109,7 @@ gl_Position = projectionMatrix * mvPosition;`,
         `#include <common>
 uniform float uWet; uniform float uSnow; uniform float uSnowMask; uniform float uWetMask;
 uniform vec3 uRimColor; uniform float uRimStr; uniform float uPaint;
-uniform float uTime; uniform vec2 uWind; uniform float uWindStr;
+uniform float uTime; uniform vec2 uWind; uniform float uWindStr; uniform float uPaintLite;
 varying vec3 vWorldPos;
 float pHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -182,7 +184,9 @@ ${
     : ''
 }
   if (uPaint > 0.001) {
-    vec2 q = vWorldPos.xz + vWorldPos.y * 0.7;
+    vec2 q0 = vWorldPos.xz + vWorldPos.y * 0.7;
+    // paper distortion: the canvas bends where the pigment lands
+    vec2 q = q0 + (vec2(pNoise(q0 * 1.9), pNoise(q0 * 1.9 + 9.0)) - 0.5) * 0.7;
     float w = pNoise(q * 0.35) * 0.55 + pNoise(q * 1.4 + 7.0) * 0.45;
     float bl = pNoise(q * 0.12 + 3.0);
     vec3 c = diffuseColor.rgb;
@@ -191,6 +195,19 @@ ${
     c = mix(c, vec3(1.0), 0.14);
     c *= 0.86 + 0.28 * w;
     c *= mix(vec3(1.0), vec3(1.05, 0.99, 0.9), bl);
+    if (uPaintLite < 0.5) {
+      // pigment turbulence: wet blooms whose rims pool dark (overlap) and sometimes leave a pale gap
+      float t1 = pNoise(q * 2.6 + 21.0);
+      float t2 = pNoise(q * 6.5 - 5.0);
+      float ridge = 1.0 - abs(t1 - 0.5) * 2.0;
+      float pool = smoothstep(0.72, 0.97, ridge);
+      float gap = smoothstep(0.9, 1.0, ridge) * step(0.62, t2);
+      c *= 1.0 - 0.13 * pool;
+      c = mix(c, vec3(0.99, 0.97, 0.92), 0.28 * gap);
+      // granulation: pigment settles in the paper valleys
+      float gr = pHash(floor(q0 * 34.0)) * 0.6 + pNoise(q0 * 90.0) * 0.4;
+      c *= 1.0 - 0.1 * gr * (0.5 + w);
+    }
     diffuseColor.rgb = mix(diffuseColor.rgb, c, uPaint);
   }
 }`,
