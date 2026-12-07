@@ -114,6 +114,8 @@ export function step(b: Bike, input: Input, dt: number, animals: readonly { x: n
   a -= Math.sign(v) * drag;
   a -= clamp(b.slope, -0.5, 0.5) * 3.6;
   if (brake) a -= v > 0.05 ? 7 * brake : 0;
+  // letting go of the pedal stops the bike gently but quickly: no long drift
+  else if (pedal <= 0.02 && v > 0.05 && !b.auto) a -= 2.2 + 0.5 * v;
   let next = v + a * dt;
   if (brake) {
     // hold the brake (S, down, space, left trigger, or a resting thumb on touch) at a standstill to reverse
@@ -126,7 +128,9 @@ export function step(b: Bike, input: Input, dt: number, animals: readonly { x: n
   b.pedalling = pedal > 0.05 && !brake;
 
   const grip = clamp(Math.abs(b.speed) / 0.8, 0.3, 1);
-  const turn = (2.5 / (1 + Math.abs(b.speed) * 0.2)) * grip;
+  // bounded turning circle (radius grows gently with speed) and a yaw-rate cap so it never snaps
+  const sp = Math.abs(b.speed);
+  const turn = Math.max(Math.min(sp / (1.5 + 0.1 * sp), 2.4 / (1 + 0.08 * sp)), 0.6 * grip);
   b.heading -= b.steer * turn * (b.speed < -0.05 ? -1 : 1) * dt;
 
   const move = b.speed * dt;

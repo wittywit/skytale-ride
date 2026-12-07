@@ -66,7 +66,7 @@ export function buildStream(scene: THREE.Scene, mat: THREE.Material, seed: numbe
       from = { x: p.D.x + p.ox, y: p.yD + 0.08, z: p.D.z + p.oz, dx: p.out.x, dz: p.out.z };
     }
     const r = rng(seed * 313 + k * 17 + 3);
-    const len = k === 1 ? 44 : 30 + r() * 18;
+    const len = k === 1 ? 30 : 30 + r() * 18;
     const avoid = [{ x: 0, z: 0, r: HALF }];
     for (let j = 1; j < k; j++) { const q = entry(j).plan; avoid.push({ x: q.ox, z: q.oz, r: q.R * 1.08 }); }
     const plan = planIsland(seed, k, { x: from.x + from.dx * len, z: from.z + from.dz * len, dx: from.dx, dz: from.dz }, avoid);

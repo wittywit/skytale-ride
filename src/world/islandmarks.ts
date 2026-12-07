@@ -8,6 +8,7 @@ import { addCircle } from './colliders';
 import { SEA } from './ground';
 import type { IslandPlan } from './island';
 import { archSolid, archWall, columnParts, onionDome, roundDome, rowX } from './landkit';
+import { roadColor } from './roadstyle';
 import { toon } from './toon';
 import { Builder, prism, rng, xf } from './util';
 import type { Xf } from './util';
@@ -999,6 +1000,39 @@ const PROPS: Record<string, { kinds: Prop[]; gap: number }> = {
   lush: { kinds: [shrine, signpost, milestone, stoneCairn], gap: 15 },
 };
 
+/** A visible side road from the island road to a monument, ending inside its footprint so the stamp radius is reached. */
+function spur(plan: IslandPlan, b: Builder, sp: { x: number; z: number; rr: number }): void {
+  const { island, local, biome } = plan;
+  let bi = 0, bd = Infinity;
+  for (let i = 0; i < local.length; i++) {
+    const d = Math.hypot(local[i].x - sp.x, local[i].z - sp.z);
+    if (d < bd) { bd = d; bi = i; }
+  }
+  const a = local[bi];
+  const tx = sp.x - a.x, tz = sp.z - a.z, len = Math.hypot(tx, tz);
+  const stop = Math.min(len - 1, sp.rr * 0.45);
+  if (stop < 4) return;
+  const ux = tx / len, uz = tz / len, nx = -uz, nz = ux;
+  const steps = Math.max(2, Math.ceil(stop / 1.2));
+  const W = 0.7;
+  const pos: number[] = [];
+  const pt = (i: number, s: number): number[] => {
+    const t = (i / steps) * stop;
+    // a gentle bend so the spur reads as a lane, not a ruler line
+    const sway = Math.sin((i / steps) * Math.PI) * 0.9 * Math.sin(bi * 1.3);
+    const x = a.x + ux * t + nx * (s * W + sway), z = a.z + uz * t + nz * (s * W + sway);
+    return [x, island.heightAt(x, z) + 0.045, z];
+  };
+  for (let i = 0; i < steps; i++) {
+    const l0 = pt(i, -1), r0 = pt(i, 1), l1 = pt(i + 1, -1), r1 = pt(i + 1, 1);
+    pos.push(...l0, ...r0, ...l1, ...r0, ...r1, ...l1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  b.add(g, (cx, _cy, cz) => roadColor(biome.road, Math.floor(Math.hypot(cx - a.x, cz - a.z) * 0.8), 2), 0, 0.02);
+}
+
 function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; rr: number }[]): void {
   const { island, R: rad, biome, local } = plan;
   const def = PROPS[biome.name] ?? (biome.mood ? PROPS.limbo : PROPS.meadow);
@@ -1073,7 +1107,7 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
         b.add(geo, color, plain === false ? 1 : 0, 0.05);
       };
       const rr = mk(put, r, accent) * SC;
-      addCircle(x + plan.ox, z + plan.oz, rr * 0.7, owner);
+      addCircle(x + plan.ox, z + plan.oz, rr * 0.28, owner); // solid core only: arches and gateways are ridable
       spots.push({ x, z, rr });
       const nm = NAMED.get(mk);
       if (nm) {
@@ -1090,6 +1124,7 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   for (let i = 0; i < want; i++) if (tryPlace(makers[(first + i) % makers.length], false)) made++;
   if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
   if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
+  for (const sp of spots) spur(plan, b, sp);
   roadProps(plan, b, spots);
   if (b.empty) return null;
   const mesh = new THREE.Mesh(b.build(), city ? cityMat() : mat);

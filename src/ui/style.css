@@ -211,6 +211,7 @@ body.touch #pip span { font-size: 12px; padding: 1px 8px; left: 5px; bottom: 4px
 .ghost .dot { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,250,240,0.6); box-shadow: 0 2px 12px rgba(36,59,57,0.25); }
 .ghost svg { position: absolute; width: 28px; height: 28px; top: -14px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
 .ghost svg.l { left: -104px; } .ghost svg.r { left: 76px; }
+.ghost.steer svg.u { left: -14px; top: -104px; } .ghost.steer svg.d { left: -14px; top: 76px; }
 .ghost.pedal .ring { left: -52px; top: -52px; width: 104px; height: 104px; }
 .ghost.pedal.on .ring { background: rgba(255,250,240,0.3); transform: scale(0.92); transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 .ghost.pedal svg { left: -18px; top: -18px; width: 36px; height: 36px; }
