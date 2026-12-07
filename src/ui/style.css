@@ -247,3 +247,11 @@ body:not(.hand-left):not(.hand-right) .free-btns { left: calc(var(--safe-l, 0px)
 #mic[data-v="live"] { background: #f2c14e; border-color: #243b39; }
 #mic[data-heard="1"]::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #5aa469; border: 2px solid #fffaf0; margin: -50px -50px 0 0; }
 #mic { position: relative; }
+
+#mic-k { position: relative; }
+#mic-k[hidden] { display: none; }
+#mic-k .mic-off { display: none; }
+#mic-k[data-v="muted"] .mic-on, #mic-k[data-v="blocked"] .mic-on { display: none; }
+#mic-k[data-v="muted"] .mic-off, #mic-k[data-v="blocked"] .mic-off { display: block; }
+#mic-k[data-v="live"] { background: #f2c14e; }
+#mic-k[data-heard="1"]::after { content: ''; position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border-radius: 50%; background: #5aa469; border: 2px solid #fffaf0; }

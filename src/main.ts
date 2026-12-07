@@ -221,7 +221,7 @@ function start() {
   const windPhase = Math.random() * 100;
 
   function onAction(a: Action | 'sound') {
-    if (a === 'mic') { if (!voice) toast('Voice chat', 'Start or join a ride together first.', 3); else if (voice.state === 'unsupported') toast('Voice needs https', 'Open the live site (https) on both phones.', 4); else void voice.toggle().finally(wake); return; }
+    if (a === 'mic') { if (!voice) toast('Voice chat', 'Start or join a ride together first.', 3); else if (voice.state === 'unsupported') toast('Voice needs https', 'Open the live site (https) on both devices.', 4); else void voice.toggle().finally(wake); return; }
     if (!started) return;
     if (a === 'pause') return setPaused(!paused);
     if (a === 'sound') {
@@ -330,15 +330,16 @@ function start() {
   // ride together
   const coStart = $<HTMLButtonElement>('co-start'), coStatus = $('co-status'), coCopy = $<HTMLButtonElement>('co-copy'), coCode = $('co-code'), coUrl = $<HTMLInputElement>('co-url'), coJoin = $<HTMLFormElement>('co-join'), coInput = $<HTMLInputElement>('co-input');
   const micBtn = $<HTMLButtonElement>('mic');
+  const micKey = $<HTMLButtonElement>('mic-k');
   let voice: Voice | null = null;
   function joinRoom(room: string, host: boolean): void {
     if (coop) return;
     if (room === KTM_ROOM && !KTM) { location.replace(`${location.pathname}?room=ktm3`); return; }
     voice = buildVoice((d) => coop?.rtc(d), (st, heard) => {
-      micBtn.dataset.v = st; micBtn.dataset.heard = heard ? '1' : '0';
+      for (const b of [micBtn, micKey]) { b.dataset.v = st; b.dataset.heard = heard ? '1' : '0'; }
       if (st === 'blocked') toast('Mic is blocked', 'Allow the microphone for this site in your browser settings.', 4);
     });
-    micBtn.hidden = false;
+    micBtn.hidden = false; micKey.hidden = false;
     document.querySelector<HTMLElement>('.voice-row')!.hidden = false;
     coop = buildCoop(room, look, seed, host, {
       onFriend: (f) => { if (!host && !KTM && f.seed !== seed) { location.replace(`${location.pathname}?room=${room}&seed=${f.seed}`); return; } friendGone = 0; friend.show(f.look); if (host && voice && !voice.connected) { void voice.call(); const v = voice; setTimeout(() => { if (host && v === voice && !v.up) void v.call(); }, 8000); } coStatus.textContent = `${f.look.name} is here. Start riding.`; toast(`${f.look.name} joined`, 'Their view is in the corner.', 4); },
