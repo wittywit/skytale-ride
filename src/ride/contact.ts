@@ -26,7 +26,7 @@ export interface Contact {
 }
 
 /** length and width in world units; rear is how far behind the centre the rear tyre touches. */
-export function buildContact(scene: THREE.Scene, length: number, width: number, rear: number): Contact {
+export function buildContact(scene: THREE.Scene, length: number, width: number, rear: number, tyres?: { front: number; back: number; w: number }): Contact {
   const tex = blobTexture();
 
   const group = new THREE.Group();
@@ -36,6 +36,18 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
   shadow.rotation.x = -Math.PI / 2;
   shadow.renderOrder = 1;
   group.add(shadow);
+  // motorbike: a tight dark patch under each tyre so the rubber reads as touching the ground
+  const tyreMat = new THREE.MeshBasicMaterial({ map: tex, color: '#0b0d09', transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const tyreGeo = new THREE.PlaneGeometry(tyres ? tyres.w : 0, tyres ? tyres.w * 2.6 : 0);
+  if (tyres) {
+    for (const zz of [tyres.front, -tyres.back]) {
+      const t = new THREE.Mesh(tyreGeo, tyreMat);
+      t.rotation.x = -Math.PI / 2;
+      t.position.set(0, 0.004, zz);
+      t.renderOrder = 2;
+      group.add(t);
+    }
+  }
   scene.add(group);
 
   const N = 72;
@@ -56,7 +68,8 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
       group.rotation.y = heading;
       group.rotation.x = -Math.atan(slope);
       // tighter and darker when moving, a touch softer when stopped
-      shadowMat.opacity = (0.72 + clamp(speed / 6, 0, 1) * 0.12) * (1 - 0.8 * g);
+      shadowMat.opacity = (0.72 + clamp(speed / 6, 0, 1) * 0.12) * (1 - 0.8 * g) * (tyres ? 0.5 : 1);
+      tyreMat.opacity = 0.9 * (1 - 0.55 * g);
 
       const sin = Math.sin(heading), cos = Math.cos(heading);
       if (speed > 1.2) {
@@ -90,7 +103,7 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
     },
     dispose() {
       scene.remove(group);
-      shadow.geometry.dispose(); shadowMat.dispose();
+      shadow.geometry.dispose(); shadowMat.dispose(); tyreGeo.dispose(); tyreMat.dispose();
       for (const p of puffs) { scene.remove(p.s); (p.s.material as THREE.Material).dispose(); }
       dustMat.dispose(); tex.dispose();
     },

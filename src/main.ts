@@ -110,7 +110,7 @@ function start() {
   const look: Look = loadLook();
   let rider = makeRider(mat, look);
   scene.add(rider.root);
-  const contact = KTM ? buildContact(scene, 1.7, 0.55, 0.55) : buildContact(scene, 1.3, 0.35, 0.4);
+  const contact = KTM ? buildContact(scene, 1.7, 0.45, 0.42, { front: 0.475, back: 0.42, w: 0.2 }) : buildContact(scene, 1.3, 0.35, 0.4);
   const dustCol = new THREE.Color();
   function rebuildRider(): void {
     const pos = rider.root.position.clone(), ry = rider.root.rotation.y;

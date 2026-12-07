@@ -56,6 +56,7 @@ export function buildKtmRider(mat: THREE.Material, look?: Look): Rider {
   headlamp.position.set(0, 0.7, 0.78);
   lean.add(headlamp);
 
+  const spinners: { g: THREE.Group; r: number }[] = [];
   let alive = true;
   loadBike().then((src) => {
     if (!alive) return;
@@ -84,6 +85,23 @@ export function buildKtmRider(mat: THREE.Material, look?: Look): Rider {
     bike.rotation.y = -Math.PI / 2 * FRONT_SIGN;
     bike.scale.setScalar(SCALE);
     bike.position.y = GROUND;
+    // the scan has fused wheels: add dark tread knobs that turn with the road speed
+    const knobMat = new THREE.MeshLambertMaterial({ color: '#17130f' });
+    for (const [cx, r, w] of [[-0.365, 0.245, 0.055], [0.325, 0.195, 0.06]] as const) {
+      const g = new THREE.Group();
+      g.position.set(cx, r, 0);
+      const n = 26;
+      const geo = new THREE.BoxGeometry(r * 0.13, 0.015, w);
+      for (let i = 0; i < n; i++) {
+        const k = new THREE.Mesh(geo, knobMat);
+        const a = (i / n) * Math.PI * 2;
+        k.position.set(Math.sin(a) * (r - 0.004), Math.cos(a) * (r - 0.004), 0);
+        k.rotation.z = -a;
+        g.add(k);
+      }
+      bike.add(g);
+      spinners.push({ g, r });
+    }
     holder.add(bike);
     holder.remove(placeholder);
     placeholder.geometry.dispose();
@@ -177,6 +195,7 @@ export function buildKtmRider(mat: THREE.Material, look?: Look): Rider {
       }
     } else lean.position.y = 0;
     pitch.rotation.x = pitchAngle;
+    for (const s of spinners) s.g.rotation.z += (st.speed * dt) / (s.r * SCALE);
 
     // engine idle shiver, calmer with the reduced-motion setting
     const buzz = st.reduced ? 0 : Math.sin(time * 58) * 0.0025 * (0.4 + clamp(st.speed / 8, 0, 1));
