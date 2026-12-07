@@ -116,6 +116,12 @@ uniform float uWet; uniform float uSnow; uniform float uSnowMask; uniform float 
 uniform vec3 uRimColor; uniform float uRimStr; uniform float uPaint;
 uniform float uTime; uniform vec2 uWind; uniform float uWindStr; uniform float uPaintLite;
 varying vec3 vWorldPos; varying vec3 vObj;
+vec3 toOk(vec3 c){ vec3 l = vec3(0.4122214708*c.r+0.5363325363*c.g+0.0514459929*c.b, 0.2119034982*c.r+0.6806995451*c.g+0.1073969566*c.b, 0.0883024619*c.r+0.2817188376*c.g+0.6299787005*c.b);
+  l = pow(max(l, vec3(0.0)), vec3(1.0/3.0));
+  return vec3(0.2104542553*l.x+0.7936177850*l.y-0.0040720468*l.z, 1.9779984951*l.x-2.4285922050*l.y+0.4505937099*l.z, 0.0259040371*l.x+0.7827717662*l.y-0.8086757660*l.z); }
+vec3 fromOk(vec3 o){ vec3 l = vec3(o.x+0.3963377774*o.y+0.2158037573*o.z, o.x-0.1055613458*o.y-0.0638541728*o.z, o.x-0.0894841775*o.y-1.2914855480*o.z);
+  l = l*l*l;
+  return vec3(4.0767416621*l.x-3.3077115913*l.y+0.2309699292*l.z, -1.2684380046*l.x+2.6097574011*l.y-0.3413193965*l.z, -0.0041960863*l.x-0.7034186147*l.y+1.7076147010*l.z); }
 float pHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), f.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -201,11 +207,11 @@ ${
     c = mix(vec3(l), c, 1.06);
     c *= 0.9 + 0.2 * hid;
     c *= mix(vec3(1.04, 1.0, 0.93), vec3(0.95, 1.0, 1.05), hid);
-    c *= 0.8 + 0.32 * w;
+    float dens = (w - 0.5) * 0.7;
     // edge darkening: pigment pools toward the silhouette of each element, deeper and richer rather than grey
     vec3 vn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     float edge = smoothstep(0.45, 1.0, 1.0 - abs(dot(vn, normalize(vViewPosition))));
-    c = mix(c, c * c * 1.15, edge * 0.7);
+    dens += edge * 0.75;
     if (uPaintLite < 0.5) {
       // turbulence: wet blooms whose rims pool dark (overlap) and sometimes leave a pale gap
       float t1 = pNoise(q * 2.6 + 21.0);
@@ -213,15 +219,17 @@ ${
       float ridge = 1.0 - abs(t1 - 0.5) * 2.0;
       float pool = smoothstep(0.72, 0.97, ridge);
       float gap = smoothstep(0.9, 1.0, ridge) * step(0.62, t2);
-      c *= 1.0 - 0.14 * pool;
+      dens += 0.35 * pool;
       c = mix(c, vec3(0.99, 0.97, 0.92), 0.14 * gap);
       // granulation in the element's own paper
       float gr = pHash(floor(q0 * 34.0)) * 0.6 + pNoise(q0 * 90.0) * 0.4;
-      c *= 1.0 - 0.12 * gr * (0.5 + w);
+      dens += 0.3 * (gr - 0.5) * (0.5 + w);
       // drybrush on upward faces (ground, grass, roofs): pigment catches only the peaks, paper shows in the valleys
       float dry = smoothstep(0.66, 0.8, pNoise(q0 * 38.0 + vec2(pNoise(q0 * 3.0) * 4.0, 0.0))) * smoothstep(0.55, 0.85, up) * (1.0 - w * 0.6);
       c = mix(c, vec3(0.97, 0.95, 0.88), 0.28 * dry);
     }
+    // pigment density applied to OkLab lightness only (hue and chroma stay clean): L' = L * (1 - (1 - L) * d)
+    { vec3 ok = toOk(max(c, vec3(0.0))); ok.x = clamp(ok.x * (1.0 - (1.0 - ok.x) * dens * 1.3), 0.0, 1.0); c = clamp(fromOk(ok), 0.0, 1.0); }
     // atmosphere: far hills fade toward pale paper-blue
     float fd = length(vViewPosition);
     c = mix(c, vec3(0.84, 0.89, 0.92), smoothstep(70.0, 220.0, fd) * 0.55);
