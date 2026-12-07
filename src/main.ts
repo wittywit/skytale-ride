@@ -487,7 +487,7 @@ function start() {
     rider.root.position.set(bike.x, y, bike.z);
     rider.root.rotation.y = bike.heading;
     groundColor(bike.x, bike.z, dustCol).lerp(DUST_BROWN, 0.85);
-    contact.update({ x: bike.x, y: heightAt(bike.x, bike.z), z: bike.z, heading: bike.heading, slope: bike.slope, speed: bike.speed, dt: worldDt, reduced: env.reduced, dust: dustCol });
+    contact.update({ x: bike.x, y: heightAt(bike.x, bike.z), z: bike.z, heading: bike.heading, slope: bike.slope, speed: bike.speed, dt: worldDt, reduced: env.reduced, grass: bike.offRoad, dust: dustCol });
     rider.update(time, worldDt, { speed: bike.speed, steer: bike.steer, slope: bike.slope, pedalling: bike.pedalling, reduced: env.reduced, night: env.night, mishap: mishap.kind ? { kind: mishap.kind, t: mishap.t } : undefined });
     chase.update(bike, dt, env.reduced, input.dragging);
     if (coop) {

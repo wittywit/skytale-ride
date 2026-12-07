@@ -171,11 +171,11 @@ ${
     float b2 = pNoise(vec2(p.x * 41.0 + 5.0 - sw, p.y * 13.0 + 2.0));
     float b3 = pNoise(vec2(p.x * 9.0 + 11.0, p.y * 3.0 - p.x * 1.5));
     float blades = b1 * 0.4 + b2 * 0.35 + b3 * 0.25;
-    float patch = pNoise(p * 0.07 + 4.0);
+    float pat = pNoise(p * 0.07 + 4.0);
     float wave = 0.5 + 0.5 * sin(dot(p, wd) * 0.32 - uTime * 1.0 + pNoise(p * 0.18) * 3.5);
     vec3 c = diffuseColor.rgb;
     c *= 0.8 + 0.4 * blades * near + 0.1 * (1.0 - near);
-    c = mix(c, c * vec3(1.1, 1.05, 0.82), patch * 0.5);
+    c = mix(c, c * vec3(1.1, 1.05, 0.82), pat * 0.5);
     c *= 1.0 + (wave - 0.5) * (0.12 + 0.1 * uWindStr) * (0.4 + 0.6 * near);
     diffuseColor.rgb = mix(diffuseColor.rgb, c, gm);
   }`

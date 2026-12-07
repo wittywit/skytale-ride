@@ -21,7 +21,7 @@ function blobTexture(): THREE.CanvasTexture {
 }
 
 export interface Contact {
-  update(o: { x: number; y: number; z: number; heading: number; slope: number; speed: number; dt: number; reduced: boolean; dust: THREE.ColorRepresentation }): void;
+  update(o: { x: number; y: number; z: number; heading: number; slope: number; speed: number; dt: number; reduced: boolean; grass: boolean; dust: THREE.ColorRepresentation }): void;
   dispose(): void;
 }
 
@@ -46,15 +46,17 @@ export function buildContact(scene: THREE.Scene, length: number, width: number, 
     scene.add(s);
     return { s, age: 1, life: 1, vx: 0, vy: 0, vz: 0, size: 0.2 };
   });
-  let next = 0, acc = 0;
+  let next = 0, acc = 0, g = 0;
 
   return {
-    update({ x, y, z, heading, slope, speed, dt, reduced, dust }) {
+    update({ x, y, z, heading, slope, speed, dt, reduced, grass, dust }) {
+      // on grass the oval fades almost away: the field shadow looked like a dark patch
+      g += ((grass ? 1 : 0) - g) * (1 - Math.exp(-dt * 6));
       group.position.set(x, y + 0.012, z);
       group.rotation.y = heading;
       group.rotation.x = -Math.atan(slope);
       // tighter and darker when moving, a touch softer when stopped
-      shadowMat.opacity = 0.72 + clamp(speed / 6, 0, 1) * 0.12;
+      shadowMat.opacity = (0.72 + clamp(speed / 6, 0, 1) * 0.12) * (1 - 0.8 * g);
 
       const sin = Math.sin(heading), cos = Math.cos(heading);
       if (speed > 1.2) {
