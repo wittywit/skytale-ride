@@ -130,6 +130,10 @@ export function buildInput(opts: {
       let steer = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0) + smoothSteer;
       let pedal = smoothPedal;
       let brake = down('KeyS', 'ArrowDown', 'Space') ? 1 : 0;
+      // touch: rest a thumb in the bottom half of the non-pedal side for a moment to reverse
+      for (const f of fingers.values()) {
+        if (f.role === 'look' && f.y > innerHeight * 0.55 && Math.hypot(f.x - f.sx, f.y - f.sy) < 25 && now - f.at > 380) brake = 1;
+      }
       const gp = navigator.getGamepads?.().find((g) => g && g.mapping === 'standard');
       if (gp) {
         if (Math.abs(gp.axes[0]) > 0.15) steer += gp.axes[0];

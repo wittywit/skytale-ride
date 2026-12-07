@@ -116,13 +116,13 @@ export function step(b: Bike, input: Input, dt: number, animals: readonly { x: n
   if (brake) a -= v > 0.05 ? 7 * brake : 0;
   let next = v + a * dt;
   if (brake) {
-    // hold the brake at a standstill to roll backwards
-    if (v <= 0.05) next = damp(v, -0.9 * brake, 4, dt);
+    // hold the brake (S, down, space, left trigger, or a resting thumb on touch) at a standstill to reverse
+    if (v <= 0.05) next = damp(v, -(KTM ? 3.4 : 2.6) * brake, 2.6, dt);
   } else if (pedal <= 0 && Math.abs(next) < 0.25 && Math.abs(b.slope) < 0.14) {
     next = damp(next, 0, 8, dt);
   }
   // a hill alone never rolls the bike backwards fast
-  b.speed = clamp(next, -1, b.onBridge ? (KTM ? 8 : 5.2) : (KTM ? 14 : 8.5));
+  b.speed = clamp(next, -(KTM ? 3.6 : 2.8), b.onBridge ? (KTM ? 8 : 5.2) : (KTM ? 14 : 8.5));
   b.pedalling = pedal > 0.05 && !brake;
 
   const grip = clamp(Math.abs(b.speed) / 0.8, 0.3, 1);

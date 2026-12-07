@@ -25,15 +25,30 @@ export function localTransport(room: string): Transport {
 
 /** Cross-device transport. Needs a relay that forwards each message to the other sockets in the room. */
 export function wsTransport(url: string, room: string): Transport {
-  const ws = new WebSocket(url.replace(/\/$/, '') + '/room/' + encodeURIComponent(room));
+  const target = url.replace(/\/$/, '') + '/room/' + encodeURIComponent(room);
+  let ws: WebSocket | null = null;
+  let closed = false, tries = 0, timer = 0;
   const queue: string[] = [];
   let cb: (m: Msg) => void = () => {};
-  ws.onopen = () => { queue.splice(0).forEach((q) => ws.send(q)); };
-  ws.onmessage = (e) => { try { cb(JSON.parse(String(e.data)) as Msg); } catch { /* ignore junk */ } };
+  // reconnect with backoff: a sleeping relay, a dropped phone connection or a full room (stale socket) all recover
+  const open = () => {
+    if (closed) return;
+    const w = new WebSocket(target);
+    ws = w;
+    w.onopen = () => { tries = 0; queue.splice(0).forEach((q) => w.send(q)); };
+    w.onmessage = (e) => { try { cb(JSON.parse(String(e.data)) as Msg); } catch { /* ignore junk */ } };
+    w.onclose = () => {
+      if (closed || ws !== w) return;
+      tries++;
+      timer = window.setTimeout(open, Math.min(8000, 800 * tries));
+    };
+    w.onerror = () => { try { w.close(); } catch { /* already closing */ } };
+  };
+  open();
   return {
-    send: (m) => { const j = JSON.stringify(m); if (ws.readyState === 1) ws.send(j); else if (ws.readyState === 0 && queue.length < 20) queue.push(j); },
+    send: (m) => { const j = JSON.stringify(m); if (ws?.readyState === 1) ws.send(j); else if (queue.length < 20) queue.push(j); },
     onMessage: (f) => (cb = f),
-    close: () => ws.close(),
+    close: () => { closed = true; clearTimeout(timer); ws?.close(); },
   };
 }
 
