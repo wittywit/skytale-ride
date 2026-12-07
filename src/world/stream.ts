@@ -18,6 +18,8 @@ import { HALF } from './terrain';
 
 /** Road index in the valley where the first bridge leaves. */
 export const PIER_INDEX = 510;
+/** how far past the road centre the first bridge begins */
+const PIER_OFF = 3.4;
 
 interface Entry {
   plan: IslandPlan;
@@ -44,8 +46,8 @@ export function prepareValley(): void {
   addValleyBlocker((x, z, m) => {
     const px = x - b.x, pz = z - b.z;
     const t = px * b.dx + pz * b.dz;
-    if (t < -1 || t > 12) return false;
-    return Math.abs(-px * b.dz + pz * b.dx) < 2.4 + m;
+    if (t < -1 || t > PIER_OFF + 12) return false;
+    return Math.abs(-px * b.dz + pz * b.dx) < 2.6 + m;
   });
 }
 
@@ -59,14 +61,15 @@ export function buildStream(scene: THREE.Scene, mat: THREE.Material, seed: numbe
     if (entries[k]) return entries[k];
     let from: Entry['from'];
     if (k === 1) {
-      const b = pierBase();
-      from = { x: b.x, y: heightAt(b.x, b.z) + 0.08, z: b.z, dx: b.dx, dz: b.dz };
+      // start a little beyond the road's edge so the deck never lies across the road
+      const b = pierBase(), fx = b.x + b.dx * PIER_OFF, fz = b.z + b.dz * PIER_OFF;
+      from = { x: fx, y: heightAt(fx, fz) + 0.08, z: fz, dx: b.dx, dz: b.dz };
     } else {
       const p = entry(k - 1).plan;
       from = { x: p.D.x + p.ox, y: p.yD + 0.08, z: p.D.z + p.oz, dx: p.out.x, dz: p.out.z };
     }
     const r = rng(seed * 313 + k * 17 + 3);
-    const len = k === 1 ? 30 : 30 + r() * 18;
+    const len = k === 1 ? 34 : 30 + r() * 18;
     const avoid = [{ x: 0, z: 0, r: HALF }];
     for (let j = 1; j < k; j++) { const q = entry(j).plan; avoid.push({ x: q.ox, z: q.oz, r: q.R * 1.08 }); }
     const plan = planIsland(seed, k, { x: from.x + from.dx * len, z: from.z + from.dz * len, dx: from.dx, dz: from.dz }, avoid);

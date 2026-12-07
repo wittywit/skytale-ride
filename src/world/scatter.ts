@@ -159,6 +159,91 @@ function flowerGeo(): THREE.BufferGeometry {
   return b.build();
 }
 
+
+/* ---- extra tree and flower styles, used by chosen biomes only (see Kind.opt) */
+
+function cypressGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(921));
+  const sway = (_x: number, y: number) => Math.max(0, y - 0.6) * 0.03;
+  b.add(new THREE.CylinderGeometry(0.06, 0.1, 0.5, 6), '#6b4a35', 0, 0.04, { p: [0, 0.25, 0] });
+  b.add(new THREE.ConeGeometry(0.3, 2.4, 8), '#2f6a47', sway, 0.06, { p: [0, 1.6, 0], s: [1, 1, 1] });
+  b.add(new THREE.ConeGeometry(0.22, 1.2, 8), '#3b7a54', sway, 0.06, { p: [0, 2.4, 0] });
+  return b.build();
+}
+
+function willowGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(922));
+  const sway = (_x: number, y: number) => Math.max(0, 1.2 - y) * 0.05 + y * 0.02;
+  b.add(new THREE.CylinderGeometry(0.1, 0.17, 1.2, 6), '#6a5a42', 0, 0.05, { p: [0, 0.6, 0], r: [0, 0, 0.08] });
+  b.add(lumpy(new THREE.IcosahedronGeometry(0.7, 1), 0.14, 2.5, 3), '#9dba5c', sway, 0.08, { p: [0, 1.55, 0], s: [1.2, 0.7, 1.2] });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.add(new THREE.ConeGeometry(0.07, 1.0, 4), '#b4cc70', sway, 0.07, { p: [Math.cos(a) * 0.62, 0.95, Math.sin(a) * 0.62], r: [Math.PI, 0, 0], s: [1, 1, 0.5] });
+  }
+  return b.build();
+}
+
+function acaciaGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(923));
+  const sway = (_x: number, y: number) => Math.max(0, y - 1) * 0.04;
+  b.add(new THREE.CylinderGeometry(0.06, 0.11, 1.5, 6), '#7a5c3a', 0, 0.04, { p: [0, 0.75, 0], r: [0, 0, 0.1] });
+  b.add(lumpy(new THREE.IcosahedronGeometry(0.8, 1), 0.12, 2, 5), '#8fa74e', sway, 0.07, { p: [0.12, 1.65, 0], s: [1.7, 0.32, 1.5] });
+  b.add(lumpy(new THREE.IcosahedronGeometry(0.45, 1), 0.1, 2, 8), '#a2b85c', sway, 0.07, { p: [-0.5, 1.45, 0.2], s: [1.4, 0.35, 1.2] });
+  return b.build();
+}
+
+function palmGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(924));
+  const sway = (_x: number, y: number) => Math.max(0, y - 0.8) * 0.07;
+  b.add(new THREE.CylinderGeometry(0.05, 0.09, 1.9, 6, 6), (_x, y) => (Math.floor(y * 7) % 2 ? '#8a6a45' : '#7a5c3a'), sway, 0.03, { p: [0, 0.95, 0] });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    b.add(new THREE.ConeGeometry(0.1, 0.95, 4), i % 2 ? '#4e9a52' : '#5fae5c', sway, 0.07, { p: [Math.cos(a) * 0.34, 1.9, Math.sin(a) * 0.34], r: [Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25], s: [1, 1, 0.3] });
+  }
+  b.add(new THREE.IcosahedronGeometry(0.08, 0), '#6b4a2c', sway, 0.03, { p: [0.08, 1.85, 0.05] });
+  return b.build();
+}
+
+function cherryGeo(): THREE.BufferGeometry {
+  const b = new Builder(rng(925));
+  const sway = (_x: number, y: number) => Math.max(0, y - 0.6) * 0.06;
+  b.add(new THREE.CylinderGeometry(0.07, 0.13, 1.1, 6), '#5b4538', 0, 0.05, { p: [0, 0.55, 0], r: [0, 0, -0.05] });
+  [[0, 1.5, 0, 0.6, '#f2b8c8'], [0.42, 1.28, 0.1, 0.4, '#f7c9d6'], [-0.4, 1.32, -0.08, 0.42, '#eea7bb'], [0.02, 1.9, 0, 0.38, '#f8d2dc']].forEach(([x, y, z, sz, c], i) => {
+    b.add(lumpy(new THREE.IcosahedronGeometry(sz as number, 1), (sz as number) * 0.22, 2.5, i * 2.1), c as string, sway, 0.08, { p: [x as number, y as number, z as number] });
+  });
+  return b.build();
+}
+
+/** a stem with a head built by the callback, for the flower styles */
+function stemFlower(seed: number, h: number, stem: string, head: (b: Builder, sway: (x: number, y: number) => number) => void): THREE.BufferGeometry {
+  const b = new Builder(rng(seed));
+  const sway = (_x: number, y: number) => y * 0.15;
+  b.add(new THREE.CylinderGeometry(0.008, 0.012, h, 4), stem, sway, 0.05, { p: [0, h / 2, 0] });
+  b.add(new THREE.ConeGeometry(0.03, 0.14, 4), stem, sway, 0.05, { p: [0.04, h * 0.3, 0], r: [0, 0, -1.1], s: [1, 1, 0.3] });
+  head(b, sway);
+  return b.build();
+}
+
+const tulipGeo = () => stemFlower(931, 0.34, '#5f8c3c', (b, sw) => {
+  b.add(new THREE.SphereGeometry(0.06, 7, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#e8465a', sw, 0.05, { p: [0, 0.38, 0], s: [1, 1.4, 1] });
+  b.add(new THREE.ConeGeometry(0.05, 0.08, 5), '#f26a78', sw, 0.05, { p: [0, 0.43, 0] });
+});
+const daisyGeo = () => stemFlower(932, 0.2, '#6f9c48', (b, sw) => {
+  b.add(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 10), '#ffffff', sw, 0.05, { p: [0, 0.21, 0] });
+  b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 7), '#f2c230', sw, 0.05, { p: [0, 0.215, 0] });
+});
+const lavenderGeo = () => stemFlower(933, 0.38, '#7c9a60', (b, sw) => {
+  b.add(new THREE.ConeGeometry(0.035, 0.24, 5), '#8e6fd0', sw, 0.06, { p: [0, 0.46, 0] });
+  b.add(new THREE.ConeGeometry(0.03, 0.18, 5), '#a58ae0', sw, 0.06, { p: [0.05, 0.4, 0.02] });
+});
+const poppyGeo = () => stemFlower(934, 0.28, '#6f8a48', (b, sw) => {
+  b.add(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#e23a2e', sw, 0.05, { p: [0, 0.3, 0], s: [1, 0.6, 1], r: [Math.PI, 0, 0] });
+  b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), '#2a2a2a', sw, 0.05, { p: [0, 0.3, 0] });
+});
+const bluebellGeo = () => stemFlower(935, 0.3, '#6f9c60', (b, sw) => {
+  for (let i = 0; i < 3; i++) b.add(new THREE.ConeGeometry(0.035, 0.07, 6), '#5f7fe0', sw, 0.06, { p: [i * 0.03 - 0.03, 0.3 - i * 0.05, 0], r: [Math.PI, 0, 0] });
+});
+
 /* ------------------------------------------------------------------ forests */
 
 interface Kind {
@@ -172,6 +257,10 @@ interface Kind {
   /** Larger values cluster the type into woods. */
   clump: number;
   seed: number;
+  /** only grown when the biome lists the seed in `extra` */
+  opt?: boolean;
+  /** tree: scaled by the biome's tree multiplier. bloom: flower, scaled by its flower boost */
+  role?: 'tree' | 'bloom';
 }
 
 export interface ForestOpts {
@@ -189,15 +278,21 @@ export interface ForestOpts {
   owner?: number;
   /** kinds to skip (indices) */
   skip?: number[];
+  /** optional kinds (Kind.opt) to grow */
+  extra?: number[];
+  /** multiplies tree kinds only (default 1) */
+  trees?: number;
+  /** multiplies flower kinds, which also ignore the density floor (default 1) */
+  bloom?: number;
 }
 
 let kindCache: Kind[] | null = null;
 function kindList(): Kind[] {
   if (kindCache) return kindCache;
   return (kindCache = [
-    { geo: pineGeo(), count: 2600, scale: [0.9, 1.9], solid: 0.13, margin: 0.9, shadow: true, clump: 0.5, seed: 1 },
-    { geo: roundGeo(), count: 1500, scale: [0.8, 1.6], solid: 0.13, margin: 0.8, shadow: true, clump: 0.46, seed: 2 },
-    { geo: birchGeo(), count: 700, scale: [0.8, 1.4], solid: 0.08, margin: 0.6, shadow: true, clump: 0.55, seed: 3 },
+    { geo: pineGeo(), count: 2600, scale: [0.9, 1.9], solid: 0.13, margin: 0.9, shadow: true, clump: 0.5, seed: 1, role: 'tree' },
+    { geo: roundGeo(), count: 1500, scale: [0.8, 1.6], solid: 0.13, margin: 0.8, shadow: true, clump: 0.46, seed: 2, role: 'tree' },
+    { geo: birchGeo(), count: 700, scale: [0.8, 1.4], solid: 0.08, margin: 0.6, shadow: true, clump: 0.55, seed: 3, role: 'tree' },
     { geo: bushGeo(), count: 1700, scale: [0.7, 1.4], solid: 0, margin: 0.3, shadow: true, clump: 0, seed: 4 },
     { geo: rockGeo(), count: 800, scale: [0.6, 1.8], solid: 0.36, margin: 0.7, shadow: true, clump: 0, seed: 5 },
     { geo: mushroomGeo(), count: 500, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.4, seed: 6 },
@@ -206,7 +301,17 @@ function kindList(): Kind[] {
     { geo: fernGeo(), count: 380, scale: [0.8, 1.3], solid: 0, margin: 0.2, shadow: false, clump: 0.55, seed: 9 },
     { geo: logGeo(), count: 90, scale: [0.9, 1.5], solid: 0.18, margin: 0.5, shadow: true, clump: 0, seed: 10 },
     { geo: stumpGeo(), count: 70, scale: [0.8, 1.4], solid: 0.2, margin: 0.4, shadow: true, clump: 0, seed: 11 },
-    { geo: deadGeo(), count: 520, scale: [0.9, 1.7], solid: 0.1, margin: 0.8, shadow: true, clump: 0.5, seed: 13 },
+    { geo: deadGeo(), count: 520, scale: [0.9, 1.7], solid: 0.1, margin: 0.8, shadow: true, clump: 0.5, seed: 13, role: 'tree' },
+    { geo: cypressGeo(), count: 900, scale: [0.9, 1.7], solid: 0.1, margin: 0.8, shadow: true, clump: 0.5, seed: 14, opt: true, role: 'tree' },
+    { geo: willowGeo(), count: 500, scale: [0.9, 1.5], solid: 0.13, margin: 0.9, shadow: true, clump: 0.5, seed: 15, opt: true, role: 'tree' },
+    { geo: acaciaGeo(), count: 500, scale: [0.9, 1.6], solid: 0.1, margin: 0.9, shadow: true, clump: 0.45, seed: 16, opt: true, role: 'tree' },
+    { geo: palmGeo(), count: 500, scale: [0.9, 1.5], solid: 0.07, margin: 0.8, shadow: true, clump: 0.5, seed: 17, opt: true, role: 'tree' },
+    { geo: cherryGeo(), count: 700, scale: [0.9, 1.5], solid: 0.12, margin: 0.8, shadow: true, clump: 0.5, seed: 18, opt: true, role: 'tree' },
+    { geo: tulipGeo(), count: 1400, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 21, opt: true, role: 'bloom' },
+    { geo: daisyGeo(), count: 1600, scale: [0.9, 1.6], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 22, opt: true, role: 'bloom' },
+    { geo: lavenderGeo(), count: 1200, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.62, seed: 23, opt: true, role: 'bloom' },
+    { geo: poppyGeo(), count: 1300, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.62, seed: 24, opt: true, role: 'bloom' },
+    { geo: bluebellGeo(), count: 1200, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.6, seed: 25, opt: true, role: 'bloom' },
     { geo: reedGeo(), count: 300, scale: [0.9, 1.5], solid: 0, margin: 0.1, shadow: false, clump: 0.7, seed: 12 },
   ]);
 }
@@ -227,9 +332,13 @@ export function* forestGen(mat: THREE.Material, o: ForestOpts): Generator<void, 
   const p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
   for (const k of kinds) {
     if (o.skip?.includes(k.seed)) continue;
+    if (k.opt && !o.extra?.includes(k.seed)) continue;
     // ground cover keeps a floor so small islands still read as grassy
     const cover = k.seed === 7 || k.seed === 8 || k.seed === 9 || k.seed === 12;
-    const count = Math.round(k.count * (cover && dens < 1 ? clampD(dens * 3.5, 0.35, 1) : dens));
+    let count = Math.round(k.count * (cover && dens < 1 ? clampD(dens * 3.5, 0.35, 1) : dens));
+    if (k.role === 'tree') count = Math.round(count * (o.trees ?? 1));
+    if (k.role === 'bloom') count = Math.round(k.count * (o.bloom ?? 1) * Math.max(dens, 0.5));
+    if (count <= 0) continue;
     const r = rng(1000 + k.seed + o.seed * 131);
     const tiles = new Map<string, { m: THREE.Matrix4; c: number }[]>();
     let placed = 0;

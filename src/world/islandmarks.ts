@@ -1033,6 +1033,27 @@ function spur(plan: IslandPlan, b: Builder, sp: { x: number; z: number; rr: numb
   b.add(g, (cx, _cy, cz) => roadColor(biome.road, Math.floor(Math.hypot(cx - a.x, cz - a.z) * 0.8), 2), 0, 0.02);
 }
 
+/** A ribbon along a planned side-road polyline. */
+function lane(plan: IslandPlan, b: Builder, pts: { x: number; z: number }[], W: number): void {
+  if (pts.length < 2) return;
+  const { island, biome } = plan;
+  const o = pts[0], pos: number[] = [];
+  const side = (i: number, s: number): number[] => {
+    const a = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = c.x - a.x, dz = c.z - a.z, l = Math.hypot(dx, dz) || 1;
+    const x = pts[i].x + (-dz / l) * s * W, z = pts[i].z + (dx / l) * s * W;
+    return [x, island.heightAt(x, z) + 0.045, z];
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l0 = side(i, -1), r0 = side(i, 1), l1 = side(i + 1, -1), r1 = side(i + 1, 1);
+    pos.push(...l0, ...r0, ...l1, ...r0, ...r1, ...l1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  b.add(g, (cx, _cy, cz) => roadColor(biome.road, Math.floor(Math.hypot(cx - o.x, cz - o.z) * 0.8), 2), 0, 0.02);
+}
+
 function roadProps(plan: IslandPlan, b: Builder, spots: { x: number; z: number; rr: number }[]): void {
   const { island, R: rad, biome, local } = plan;
   const def = PROPS[biome.name] ?? (biome.mood ? PROPS.limbo : PROPS.meadow);
@@ -1080,9 +1101,34 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   const city = !!biome.city;
   const first = city ? 0 : Math.floor(r() * makers.length);
   const want = city ? makers.length : 2 + Math.floor(r() * 3);
-  const spots: { x: number; z: number; rr: number }[] = [];
+  const spots: { x: number; z: number; rr: number; planned?: boolean }[] = [];
 
+  const used = new Set<number>();
   const tryPlace = (mk: Maker, shore: boolean): boolean => {
+    // planned sites first: their spurs were kept clear of trees and stones before the forest grew
+    const si = shore ? -1 : plan.slots.findIndex((_, k) => !used.has(k));
+    if (si >= 0) {
+      used.add(si);
+      const sl = plan.slots[si], x = sl.x, z = sl.z, y = island.heightAt(x, z);
+      const yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.8;
+      const put: Put = (geo, color, t2, plain) => {
+        if (t2) xf(geo, t2);
+        xf(geo, { s: [SC, SC, SC] });
+        xf(geo, { r: [0, yaw, 0] });
+        xf(geo, { p: [x, y - 0.1, z] });
+        b.add(geo, color, plain === false ? 1 : 0, 0.05);
+      };
+      const rr = mk(put, r, accent) * SC;
+      addCircle(x + plan.ox, z + plan.oz, rr * 0.28, owner);
+      spots.push({ x, z, rr, planned: true });
+      const nm = NAMED.get(mk);
+      if (nm) {
+        const id = `${plan.index}:${nm[0]}`;
+        if (!monuments.some((m) => m.id === id)) monuments.push({ id, title: nm[0], line: nm[1], x: x + plan.ox, z: z + plan.oz, r: Math.max(34, rr + 26) });
+      }
+      if (typeof location !== 'undefined' && location.search.includes('at=')) ((globalThis as unknown as { __marks?: unknown[] }).__marks ??= []).push({ n: mk.name, x: x + plan.ox, z: z + plan.oz, yaw });
+      return true;
+    }
     for (let t = 0; t < 300; t++) {
       const a = r() * Math.PI * 2;
       const d = shore ? rad * (0.7 + r() * 0.14) : rad * (0.1 + r() * 0.62);
@@ -1124,7 +1170,9 @@ export function landmarkMesh(plan: IslandPlan, mat: THREE.Material, owner: numbe
   for (let i = 0; i < want; i++) if (tryPlace(makers[(first + i) % makers.length], false)) made++;
   if (!city && tryPlace(EXTRAS[(plan.index + plan.seed) % EXTRAS.length], false)) made++;
   if (!city && r() < 0.5 && tryPlace(lighthouse, true)) made++;
-  for (const sp of spots) spur(plan, b, sp);
+  for (const seg of plan.loop) lane(plan, b, seg, 0.7);
+  plan.slots.forEach((sl, k) => { if (used.has(k)) lane(plan, b, sl.spur, 0.7); });
+  for (const sp of spots) if (!sp.planned) spur(plan, b, sp);
   roadProps(plan, b, spots);
   if (b.empty) return null;
   const mesh = new THREE.Mesh(b.build(), city ? cityMat() : mat);

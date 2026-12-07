@@ -284,12 +284,36 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
     a.heading += clamp(d, -rate * dt, rate * dt);
   }
 
+  /** Is the straight line from the animal along heading h, out to dist, free of trees, rocks, water and cliffs? */
+  function freeAlong(a: Animal, h: number, dist: number): boolean {
+    const sx = Math.sin(h), cz = Math.cos(h);
+    let px = a.x, pz = a.z;
+    for (let t = 0.8; t <= dist + 0.01; t += 0.8) {
+      const nx = a.x + sx * t, nz = a.z + cz * t;
+      if (!canStep(nx, nz, px, pz, a.radius * 1.3)) return false;
+      px = nx; pz = nz;
+    }
+    return true;
+  }
+
+  /** Pick the heading closest to the wanted one that has clear ground ahead. Keeps a side preference so it never flickers. */
+  function avoid(a: Animal, want: number, speed: number): number {
+    const look = Math.max(2.4, speed * 1.1 + a.radius * 2.5);
+    if (freeAlong(a, want, look)) return want;
+    const offs = [0.4, 0.8, 1.2, 1.7, 2.3, 2.9];
+    for (const o of offs) {
+      const h = want + a.side * o;
+      if (freeAlong(a, h, look)) return h;
+      const h2 = want - a.side * o;
+      if (freeAlong(a, h2, look)) { return h2; }
+    }
+    // boxed in: stop and let the stuck timer pick a new target
+    return NaN;
+  }
+
   function move(a: Animal, speed: number, dt: number): boolean {
     const nx = a.x + Math.sin(a.heading) * speed * dt, nz = a.z + Math.cos(a.heading) * speed * dt;
     if (canStep(nx, nz, a.x, a.z, a.radius)) { a.x = nx; a.z = nz; return true; }
-    // blocked: turn away and look for a way
-    a.target = a.heading + (a.side * (1.2 + a.rnd() * 1.2));
-    a.heading += a.side * 2.2 * dt;
     return false;
   }
 
@@ -354,26 +378,36 @@ export function buildAnimals(scene: THREE.Scene, seed: number) {
 
   function act(a: Animal, bike: { x: number; z: number; speed: number; heading: number }, dt: number): void {
     let want = 0;
+    let goal = a.heading, rate = 1.2;
     switch (a.state) {
       case 'graze': want = 0; break;
-      case 'walk': want = a.spec.walk; turnTo(a, a.target, 1.0, dt); break;
-      case 'run': want = a.spec.run; turnTo(a, a.target, 1.6, dt); break;
+      case 'walk': want = a.spec.walk; goal = a.target; rate = 1.1; break;
+      case 'run': want = a.spec.run; goal = a.target; rate = 1.8; break;
       case 'buddy': {
         const fx = Math.sin(bike.heading), fz = Math.cos(bike.heading);
         const tx = bike.x + fx * a.lead - fz * a.side * a.lane, tz = bike.z + fz * a.lead + fx * a.side * a.lane;
         const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
-        if (d > 2) turnTo(a, Math.atan2(dx, dz), 2.0, dt); else turnTo(a, bike.heading, 2.0, dt);
-        want = clamp(bike.speed * 1.02 + d * 1.1, 0, Math.max(a.spec.run, bike.speed * 1.15));
+        goal = d > 2.5 ? Math.atan2(dx, dz) : bike.heading;
+        rate = 2.2;
+        want = clamp(bike.speed * 1.02 + d * 0.9, 0, Math.max(a.spec.run, bike.speed * 1.15));
         if (d < 1.2) want = bike.speed;
         break;
       }
     }
-    a.speed = damp(a.speed, want, 1.5, dt);
-    if (a.speed > 0.05) {
-      if (move(a, a.speed, dt)) a.stuck = 0;
-      else if (a.state === 'buddy' && (a.stuck += dt) > 1.5) { a.state = 'walk'; a.timer = 3; a.cool = 20; a.stuck = 0; }
-      if (a.state === 'walk' || a.state === 'run') turnTo(a, a.target, 1.2, dt);
+    if (want > 0.05) {
+      const h = avoid(a, goal, Math.max(a.speed, want * 0.6));
+      if (Number.isNaN(h)) {
+        want = 0;
+        if ((a.stuck += dt) > 0.8) {
+          a.stuck = 0; a.side = -a.side;
+          if (a.state === 'buddy') { a.state = 'walk'; a.timer = 3; a.cool = 20; }
+          else { a.state = 'walk'; a.timer = 3 + a.rnd() * 3; }
+          a.target = a.heading + Math.PI * (0.6 + a.rnd() * 0.8) * a.side;
+        }
+      } else { a.stuck = Math.max(0, a.stuck - dt); turnTo(a, h, rate, dt); }
     }
+    a.speed = damp(a.speed, want, 1.5, dt);
+    if (a.speed > 0.05 && !move(a, a.speed, dt)) a.speed *= 0.5;
     // gait: frames advance with distance covered, graze drifts slowly
     const stride = Math.max(0.6, a.model.len * 0.9);
     a.phase += a.speed > 0.15 ? Math.min((a.speed / stride) * 0.3, 1.3) * dt : dt * 0.08;

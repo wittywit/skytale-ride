@@ -27,16 +27,27 @@ export interface Biome {
   /** flat tint for the grass ring near the rider; flowers=false drops the wildflowers */
   grass?: string;
   flowers?: boolean;
+  /** optional tree and flower kinds to grow (see scatter Kind.opt) */
+  extra?: number[];
+  /** multiplier on tree kinds only, 0 = none */
+  trees?: number;
+  /** multiplier on flower kinds, above 1 for flower valleys */
+  bloom?: number;
   /** display name of a city island (arrival toast) */
   city?: string;
 }
 
 const BIOMES: Biome[] = [
-  { name: 'meadow', road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
-  { name: 'autumn', road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9, 13] },
-  { name: 'pine', road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7, 13] },
-  { name: 'dry', road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12, 13] },
-  { name: 'lush', road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1, 13] },
+  { name: 'meadow', extra: [14, 22], road: 'dirt', a: '#7aab4e', b: '#9cc463', c: '#6c9a45', meadow: '#b6c76a', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
+  { name: 'autumn', extra: [15, 22], road: 'dirt', a: '#b9893f', b: '#d3a64f', c: '#9c6b32', meadow: '#d8bd6a', bank: '#cfb68a', bed: '#7d7a55', density: 0.9, skip: [7, 9, 13] },
+  { name: 'pine', extra: [14], road: 'dirt', a: '#5e9a68', b: '#7db482', c: '#4d8458', meadow: '#9cc487', bank: '#c4b896', bed: '#5f8a78', density: 1.35, skip: [3, 7, 13] },
+  { name: 'dry', extra: [16, 17], road: 'sand', a: '#c2b26a', b: '#d6c985', c: '#aa9a58', meadow: '#dccf92', bank: '#d6c29a', bed: '#8f9070', density: 0.6, skip: [1, 6, 9, 12, 13] },
+  { name: 'lush', extra: [17, 18, 23], road: 'dirt', a: '#62b078', b: '#86cc86', c: '#4f9a66', meadow: '#a8d684', bank: '#cdbf98', bed: '#5f9080', density: 1.15, skip: [1, 13] },
+  { name: 'sparse meadow', extra: [16, 24], trees: 0.22, bloom: 0.5, road: 'dirt', a: '#80b254', b: '#a2ca69', c: '#6f9f48', meadow: '#bccd70', bank: '#cbb58c', bed: '#6f8a6a', density: 1, skip: [13] },
+  { name: 'cherry glade', extra: [18, 22, 24], trees: 0.5, bloom: 0.7, road: 'dirt', a: '#86b45c', b: '#a6cc72', c: '#74a24e', meadow: '#c2d078', bank: '#d4c09a', bed: '#6f8a72', density: 0.9, skip: [13] },
+  { name: 'tulip valley', extra: [21, 22, 25], trees: 0, bloom: 1.5, road: 'dirt', a: '#7ab04e', b: '#9cc864', c: '#68a044', meadow: '#b8cd6c', bank: '#cbb58c', bed: '#6f8a6a', density: 0.9, skip: [1, 2, 3, 10, 11, 13] },
+  { name: 'poppy field', extra: [24, 22, 21], trees: 0, bloom: 1.6, road: 'dirt', a: '#9ab450', b: '#b8cb68', c: '#86a044', meadow: '#cdcf74', bank: '#d4bc90', bed: '#7d8a62', density: 0.9, skip: [1, 2, 3, 10, 11, 13] },
+  { name: 'lavender hills', extra: [23, 25, 22], trees: 0.05, bloom: 1.6, road: 'dirt', a: '#8ab06a', b: '#a8c682', c: '#789e58', meadow: '#c2cc84', bank: '#d0bc9c', bed: '#74887c', density: 0.9, skip: [1, 2, 3, 10, 11, 13] },
 ];
 
 
@@ -56,14 +67,21 @@ const LIMBO: Biome = {
   grass: '#85888b', flowers: false,
 };
 
+/** which city (0, 1, ...) island `index` is, or -1. Cities fall at 5 or 6, then every 5 or 6 islands. */
+function cityNumber(seed: number, index: number): number {
+  let at = 5 + Math.floor(rng(seed * 7 + 1)() * 2), n = 0;
+  while (at < index) { n++; at += 5 + Math.floor(rng(seed * 7 + 1 + n * 13)() * 2); }
+  return at === index ? n : -1;
+}
+
 function pickBiome(seed: number, index: number, pick: number): Biome {
-  // limbo shows up on roughly one island in five, from the seed only so both riders agree
+  // limbo only on request (?theme=limbo); generated islands are never limbo
   const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('theme') : null;
   if (forced === 'limbo') return LIMBO;
   if (forced) { const f = [...BIOMES, ...CITIES].find((b) => b.name === forced); if (f) return f; }
-  // every third island is a city, rotating through the three so none repeats back to back
-  if (index > 0 && index % 3 === 0) return CITIES[(index / 3 + seed) % CITIES.length];
-  if (index > 0 && rng(seed * 31 + index * 977 + 5)() < 0.2) return LIMBO;
+  // a city after every 4 or 5 generative islands, walked from the seed so both riders agree
+  const city = cityNumber(seed, index);
+  if (city >= 0) return CITIES[(city + seed) % CITIES.length];
   return BIOMES[Math.floor(pick * BIOMES.length)];
 }
 
@@ -80,6 +98,10 @@ export interface IslandPlan {
   yA: number; yD: number;
   /** road line in local coordinates, about one unit apart */
   local: { x: number; y: number; z: number }[];
+  /** side roads: a ring around the island (broken where it meets water) and the link from the main road */
+  loop: { x: number; z: number }[][];
+  /** monument sites, each with the spur that reaches it. Trees and stones keep off all of these. */
+  slots: { x: number; z: number; spur: { x: number; z: number }[] }[];
   /** the same line in world coordinates, registered as an auto-ride track */
   path: Path;
 }
@@ -177,7 +199,63 @@ export function planIsland(
   const local = curve.getSpacedPoints(n).map((v) => ({ x: v.x, y: baseLocal(v.x, v.z), z: v.z }));
   const yA = baseLocal(A.x, A.z), yD = baseLocal(D.x, D.z);
 
-  const roadNear = pointGrid(local);
+  // side roads: a ring about 0.42 R out, a link to it, and spurs to monument sites
+  const sr = rng(seed * 7919 + index * 131 + 11);
+  const ph = sr() * 6.28, ph2 = sr() * 6.28;
+  const loop: { x: number; z: number }[][] = [];
+  let seg: { x: number; z: number }[] = [];
+  const rho0 = 0.42 * R;
+  for (let th = 0; th < 6.2832; ) {
+    const rho = rho0 * wobble(th) * (1 + 0.07 * Math.sin(3 * th + ph) + 0.04 * Math.sin(5 * th + ph2));
+    const x = Math.cos(th) * rho, z = Math.sin(th) * rho;
+    if (baseLocal(x, z) >= SEA + 1.8) seg.push({ x, z });
+    else if (seg.length) { loop.push(seg); seg = []; }
+    th += 1.1 / rho;
+  }
+  if (seg.length) loop.push(seg);
+  // a closed ring joins its first and last runs
+  if (loop.length > 1 && baseLocal(rho0 * wobble(0), 0) >= SEA + 1.8) { const last = loop.pop()!; loop[0] = last.concat(loop[0]); }
+  const ringPts = loop.flat();
+  const nearest = (pts: { x: number; z: number }[], x: number, z: number) => {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < pts.length; i++) { const d = Math.hypot(pts[i].x - x, pts[i].z - z); if (d < bd) { bd = d; bi = i; } }
+    return { p: pts[bi], d: bd };
+  };
+  const lane = (a: { x: number; z: number }, b: { x: number; z: number }, sway: number) => {
+    const len = Math.hypot(b.x - a.x, b.z - a.z), k = Math.max(2, Math.ceil(len / 1.1));
+    const ux = (b.x - a.x) / (len || 1), uz = (b.z - a.z) / (len || 1), out: { x: number; z: number }[] = [];
+    for (let i = 0; i <= k; i++) {
+      const t = (i / k) * len, w = Math.sin((i / k) * Math.PI) * sway;
+      out.push({ x: a.x + ux * t - uz * w, z: a.z + uz * t + ux * w });
+    }
+    return out;
+  };
+  if (ringPts.length) {
+    // link: from the main-road point closest to the ring, to that ring point
+    let best: { a: { x: number; z: number }; b: { x: number; z: number } } | null = null, bd = Infinity;
+    for (let i = 0; i < local.length; i += 3) {
+      const q = nearest(ringPts, local[i].x, local[i].z);
+      if (q.d < bd) { bd = q.d; best = { a: local[i], b: q.p }; }
+    }
+    if (best && bd > 2) loop.push(lane(best.a, best.b, 0));
+  }
+  const slots: IslandPlan['slots'] = [];
+  const roads: { x: number; z: number }[] = [...local, ...ringPts];
+  for (let t = 0; t < 400 && slots.length < 6; t++) {
+    const a = sr() * 6.2832, d = R * (0.12 + sr() * 0.62);
+    const x = Math.cos(a) * d, z = Math.sin(a) * d, y = baseLocal(x, z);
+    if (y < SEA + 1.8 || Math.hypot(x, z) > R * wobble(a) * 0.74) continue;
+    const q = nearest(roads, x, z);
+    if (q.d < 10 || q.d > 30) continue;
+    if (slots.some((s) => Math.hypot(s.x - x, s.z - z) < 22)) continue;
+    let flat = true;
+    for (let k = 0; k < 4 && flat; k++) if (Math.abs(baseLocal(x + Math.cos(k * 1.57) * 4.8, z + Math.sin(k * 1.57) * 4.8) - y) > 2.2) flat = false;
+    if (!flat) continue;
+    const ux = (x - q.p.x) / q.d, uz = (z - q.p.z) / q.d;
+    slots.push({ x, z, spur: lane(q.p, { x: x - ux * 2.5, z: z - uz * 2.5 }, 0.9 * (slots.length % 2 ? 1 : -1)) });
+  }
+
+  const roadNear = pointGrid([...local, ...loop.flat(), ...slots.flatMap((s) => s.spur)]);
   // ridges and gullies, faded to nothing near the road and toward the shore, so road, bridges and beaches keep their height
   const amp = biome.city ? 0.25 : biome.mood ? 0.6 : 1;
   const heightLocal = (x: number, z: number): number => {
@@ -198,7 +276,7 @@ export function planIsland(
   (island as Island & { roadNear?: typeof roadNear }).roadNear = roadNear;
 
   const path: Path = { closed: false, pts: local.map((p) => ({ x: p.x + ox, y: p.y, z: p.z + oz })) };
-  return { index, seed, ox, oz, R, biome, island, A, D, out, yA, yD, local, path };
+  return { index, seed, ox, oz, R, biome, island, A, D, out, yA, yD, local, loop, slots, path };
 }
 
 /* ------------------------------------------------------------------ meshes */
@@ -309,6 +387,9 @@ export function* islandMeshes(plan: IslandPlan, mat: THREE.Material, owner: numb
     density,
     ox: plan.ox, oz: plan.oz, owner,
     skip: biome.skip,
+    extra: biome.extra,
+    trees: biome.trees,
+    bloom: biome.bloom,
   });
   for (;;) {
     const n = forest.next();
