@@ -204,7 +204,7 @@ ${
     vec3 c = diffuseColor.rgb;
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     // keep pigment saturated; each element gets its own dilution and a faint hue drift
-    c = mix(vec3(l), c, 1.06);
+    c = mix(vec3(l), c, 0.82);
     c *= 0.9 + 0.2 * hid;
     c *= mix(vec3(1.04, 1.0, 0.93), vec3(0.95, 1.0, 1.05), hid);
     float dens = (w - 0.5) * 0.7;
@@ -229,7 +229,7 @@ ${
       c = mix(c, vec3(0.97, 0.95, 0.88), 0.28 * dry);
     }
     // pigment density applied to OkLab lightness only (hue and chroma stay clean): L' = L * (1 - (1 - L) * d)
-    { vec3 ok = toOk(max(c, vec3(0.0))); ok.x = clamp(ok.x * (1.0 - (1.0 - ok.x) * dens * 1.3), 0.0, 1.0); c = clamp(fromOk(ok), 0.0, 1.0); }
+    { vec3 ok = toOk(max(c, vec3(0.0))); ok.yz *= 0.8; ok.x = clamp(ok.x * (1.0 - (1.0 - ok.x) * dens * 1.3), 0.0, 1.0); c = clamp(fromOk(ok), 0.0, 1.0); }
     // atmosphere: far hills fade toward pale paper-blue
     float fd = length(vViewPosition);
     c = mix(c, vec3(0.84, 0.89, 0.92), smoothstep(70.0, 220.0, fd) * 0.55);
