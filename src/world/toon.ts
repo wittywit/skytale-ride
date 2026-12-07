@@ -45,6 +45,8 @@ export interface ToonOpts {
   side?: THREE.Side;
   /** facade shading: lit window grid and plaster noise on tall walls flagged with aSway > 0.5 */
   city?: boolean;
+  /** painted grass field: fine blade streaks, soft patches and a wind wave on green ground */
+  field?: boolean;
 }
 
 export function toon(o: ToonOpts = {}): THREE.MeshToonMaterial {
@@ -105,6 +107,7 @@ gl_Position = projectionMatrix * mvPosition;`,
         `#include <common>
 uniform float uWet; uniform float uSnow; uniform float uSnowMask; uniform float uWetMask;
 uniform vec3 uRimColor; uniform float uRimStr; uniform float uPaint;
+uniform float uTime; uniform vec2 uWind; uniform float uWindStr;
 varying vec3 vWorldPos;
 float pHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -155,6 +158,29 @@ ${
   }`
     : ''
 }
+${
+  o.field
+    ? `  {
+    float gm = smoothstep(0.015, 0.07, diffuseColor.g - max(diffuseColor.r * 0.9, diffuseColor.b)) * smoothstep(0.55, 0.85, up);
+    vec2 p = vWorldPos.xz;
+    float dist = length(vViewPosition);
+    float near = 1.0 - smoothstep(18.0, 60.0, dist);
+    vec2 wd = normalize(uWind + vec2(0.001));
+    float sw = sin(uTime * 0.9 + p.x * 0.7 + p.y * 0.5) * 0.12;
+    float b1 = pNoise(vec2(p.x * 16.0 + sw, p.y * 5.0));
+    float b2 = pNoise(vec2(p.x * 41.0 + 5.0 - sw, p.y * 13.0 + 2.0));
+    float b3 = pNoise(vec2(p.x * 9.0 + 11.0, p.y * 3.0 - p.x * 1.5));
+    float blades = b1 * 0.4 + b2 * 0.35 + b3 * 0.25;
+    float patch = pNoise(p * 0.07 + 4.0);
+    float wave = 0.5 + 0.5 * sin(dot(p, wd) * 0.32 - uTime * 1.0 + pNoise(p * 0.18) * 3.5);
+    vec3 c = diffuseColor.rgb;
+    c *= 0.8 + 0.4 * blades * near + 0.1 * (1.0 - near);
+    c = mix(c, c * vec3(1.1, 1.05, 0.82), patch * 0.5);
+    c *= 1.0 + (wave - 0.5) * (0.12 + 0.1 * uWindStr) * (0.4 + 0.6 * near);
+    diffuseColor.rgb = mix(diffuseColor.rgb, c, gm);
+  }`
+    : ''
+}
   if (uPaint > 0.001) {
     vec2 q = vWorldPos.xz + vWorldPos.y * 0.7;
     float w = pNoise(q * 0.35) * 0.55 + pNoise(q * 1.4 + 7.0) * 0.45;
@@ -187,6 +213,6 @@ ${
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => `sky-toon-${o.flat === false ? 'sm' : 'fl'}-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}`;
+  m.customProgramCacheKey = () => `sky-toon-${o.flat === false ? 'sm' : 'fl'}-${snow}-${wet}-${sway ? 1 : 0}-${o.snowFlat ? 1 : 0}-${o.city ? 1 : 0}-${o.field ? 1 : 0}`;
   return m;
 }

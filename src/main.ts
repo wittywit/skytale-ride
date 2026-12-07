@@ -77,7 +77,7 @@ function start() {
   env.cloud = 0.45;
 
   const mat = toon();
-  scene.add(buildGround(toon({ sway: false })));
+  scene.add(buildGround(toon({ sway: false, field: true })));
   scene.add(buildRoad(toon({ sway: false })));
   prepareValley();
   scene.add(buildForest(mat));

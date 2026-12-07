@@ -137,15 +137,15 @@ function reedGeo(): THREE.BufferGeometry {
 function tuftGeo(): THREE.BufferGeometry {
   const r = rng(11);
   const pos: number[] = [], col: number[] = [], sw: number[] = [];
-  const base = new THREE.Color('#c4d6b0'), tip = new THREE.Color('#ffffff');
+  const base = new THREE.Color('#9db88a'), tip = new THREE.Color('#ffffff');
   for (let b = 0; b < 9; b++) {
     const ang = b * 2.4 + r() * 0.8;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const lean = 0.06 + r() * 0.05;
     const h = 0.16 + r() * 0.2;
-    const w = 0.02;
+    const w = 0.013;
     const bx = (r() - 0.5) * 0.14, bz = (r() - 0.5) * 0.14;
-    const S = 3;
+    const S = 4;
     const pt = (t: number, side: number) => {
       const off = lean * t * t;
       const hw = w * (1 - t) * side;
@@ -159,7 +159,7 @@ function tuftGeo(): THREE.BufferGeometry {
       const ts = k < S - 1 ? [t0, t0, t1, t0, t1, t1] : [t0, t0, 1];
       quad.forEach((q, i) => {
         pos.push(...q);
-        const c = base.clone().lerp(tip, ts[i] * 0.8);
+        const c = base.clone().lerp(tip, Math.pow(ts[i], 0.8));
         col.push(c.r, c.g, c.b);
         sw.push(Math.pow(ts[i], 1.6));
       });
@@ -407,7 +407,7 @@ export interface Grass {
 export function buildGrass(): Grass {
   const SPACING = 0.6, RADIUS = 20;
   const MAX = Math.ceil((Math.PI * RADIUS * RADIUS) / (SPACING * SPACING)) * 3 + 64;
-  const mat = toon({ snowFlat: true, side: THREE.DoubleSide });
+  const mat = toon({ snowFlat: true, flat: false, side: THREE.DoubleSide });
   const tufts = new THREE.InstancedMesh(tuftGeo(), mat, MAX);
   const flowers = new THREE.InstancedMesh(flowerGeo(), mat, 700);
   for (const m of [tufts, flowers]) { m.frustumCulled = false; m.receiveShadow = true; }
