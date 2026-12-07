@@ -62,7 +62,7 @@ function start() {
 
   const scene = new THREE.Scene();
   const fog = new THREE.Fog('#cfe0e6', 26, 115);
-  let moodK = 0;
+  let moodK = 0; let paintK = 0;
   const moodTint = new THREE.Color();
   scene.fog = fog;
   const camera = new THREE.PerspectiveCamera(54, 1, 0.08, 420);
@@ -510,6 +510,8 @@ function start() {
       grass.style.flowers = bi?.flowers !== false;
       if (stream.current !== lastWelcome) { lastWelcome = stream.current; if (bi?.city) toast(`Welcome to ${bi.city}`, 'A small stylised island.', 3.5); }
       grass.style.tint = bi?.grass ? (grassTint.set(bi.grass), grassTint) : null;
+      paintK += ((bi?.paint || /[?&]paint=1/.test(location.search) ? 1 : 0) - paintK) * (1 - Math.exp(-worldDt * 1.5));
+      shared.uPaint.value = paintK;
       const t = m ? 1 : 0;
       moodK += (t - moodK) * (1 - Math.exp(-worldDt * 1.2));
       sky.mood = moodK;
